@@ -1,10 +1,16 @@
 import { createContext, useContext } from 'react';
-import type { AuthSession, UserRole } from '@/types';
+import type {
+  AuthSession,
+  LoginCredentials,
+  UserProfile,
+  UserRole,
+} from '@/types';
 
 export interface SessionContextValue extends AuthSession {
+  login: (credentials: LoginCredentials) => Promise<UserProfile>;
+  logout: () => Promise<void>;
+  refreshSession: () => Promise<void>;
   switchRole: (role: UserRole) => void;
-  signInDemo: (email: string, role?: UserRole) => void;
-  signOut: () => void;
 }
 
 export const SessionContext = createContext<SessionContextValue | null>(null);
@@ -16,4 +22,3 @@ export function useSession(): SessionContextValue {
   }
   return context;
 }
-

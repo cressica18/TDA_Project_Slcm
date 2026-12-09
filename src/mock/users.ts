@@ -12,6 +12,9 @@ export const MOCK_STUDENT_USER: UserProfile = {
   academicYear: '2026–27 (Autumn)',
   advisorName: 'Dr. Meera Subramanian',
   standing: 'Good Academic Standing',
+  cgpa: '8.74',
+  creditsCompleted: 112,
+  creditsRequired: 160,
 };
 
 export const MOCK_ADMIN_USER: UserProfile = {
@@ -26,4 +29,3 @@ export const MOCK_ADMIN_USER: UserProfile = {
   academicYear: '2026–27 (Autumn)',
   standing: 'Policy Administrator',
 };
-

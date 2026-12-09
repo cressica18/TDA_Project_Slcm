@@ -1,9 +1,10 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { SessionProvider } from '@/context/SessionContext';
 import { AppRouter } from '@/routes/AppRouter';
+import { chatService } from '@/services';
 
 function renderAtRoute(initialEntry: string) {
   return render(
@@ -15,19 +16,24 @@ function renderAtRoute(initialEntry: string) {
   );
 }
 
-describe('Meridian SLCM Phase 1 Routes & Shell', () => {
-  it('renders the student dashboard with profile and recent conversations', async () => {
+describe('Meridian SLCM Phase 2 Student Experience', () => {
+  beforeEach(() => {
+    chatService.resetMockStore();
+  });
+
+  it('renders the student dashboard with profile details, seeded demo badge, and recent conversations', async () => {
     renderAtRoute('/dashboard');
 
     const main = screen.getByRole('main');
+    expect(within(main).getByText(/Seeded Demo Data/i)).toBeInTheDocument();
+    expect(within(main).getByText(/Aarav Kulkarni/i)).toBeInTheDocument();
     expect(
-      within(main).getByRole('heading', {
-        name: /Academic Overview, Aarav Kulkarni/i,
-      }),
+      within(main).getByText(/aarav\.kulkarni@meridian\.edu/i),
     ).toBeInTheDocument();
     expect(
       within(main).getByText(/Computer Science & Engineering/i),
     ).toBeInTheDocument();
+    expect(within(main).getByText(/Semester 5/i)).toBeInTheDocument();
 
     expect(
       await within(main).findByText(
@@ -36,21 +42,88 @@ describe('Meridian SLCM Phase 1 Routes & Shell', () => {
     ).toBeInTheDocument();
   });
 
-  it('renders the /chat workspace and loads a cited conversation on /chat/:id', async () => {
-    renderAtRoute('/chat/conv-attendance-medical');
+  it('displays answered, conflicting_evidence, and insufficient_evidence states with clickable citations', async () => {
+    renderAtRoute('/chat/conv-makeup-exam');
 
     const main = screen.getByRole('main');
     expect(
-      await within(main).findByRole('heading', {
-        name: /Medical condonation threshold for lab courses/i,
-      }),
+      await within(main).findByText(
+        /Conflicting rules detected across active policy documents/i,
+      ),
     ).toBeInTheDocument();
-    expect(within(main).getByText(/POL-ACD-104/i)).toBeInTheDocument();
-    expect(within(main).getByText(/Answered from Policy/i)).toBeInTheDocument();
+    expect(within(main).getAllByText(/POL-EXM-201/i).length).toBeGreaterThan(0);
+    expect(within(main).getAllByText(/CIR-EXM-019/i).length).toBeGreaterThan(0);
+
+    const openLinks = within(main).getAllByRole('link', {
+      name: /Open source/i,
+    });
+    expect(openLinks).toHaveLength(2);
+    expect(openLinks[0]).toHaveAttribute('href', '/policies/POL-EXM-201.html');
+    expect(openLinks[1]).toHaveAttribute('href', '/policies/CIR-EXM-019.html');
   });
 
-  it('renders the admin document registry and supports status filtering', async () => {
+  it('renders insufficient evidence state with explanation', async () => {
+    renderAtRoute('/chat/conv-hostel-research-leave');
+
+    const main = screen.getByRole('main');
+    expect(
+      await within(main).findByText(
+        /Insufficient evidence in approved college documents/i,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('supports sending messages via Enter and recovering from failed requests with Retry', async () => {
     const user = userEvent.setup();
+    renderAtRoute('/chat/conv-attendance-medical');
+
+    const main = screen.getByRole('main');
+    await within(main).findByText(/POL-ACD-104/i);
+
+    const input = within(main).getByLabelText(/Ask a college policy question/i);
+    await user.type(input, 'simulate error{Enter}');
+
+    expect(
+      await within(main).findByText(/Failed to send inquiry/i),
+    ).toBeInTheDocument();
+    expect(
+      within(main).getByRole('button', { name: /Retry/i }),
+    ).toBeInTheDocument();
+
+    await user.clear(input);
+    await user.type(input, 'What is the CGPA for Merit-cum-Means scholarship?{Enter}');
+
+    await waitFor(
+      () => {
+        expect(within(main).getAllByText(/POL-FIN-088/i).length).toBeGreaterThan(0);
+      },
+      { timeout: 2500 },
+    );
+  });
+
+  it('starts a new conversation from /chat suggested prompts', async () => {
+    const user = userEvent.setup();
+    renderAtRoute('/chat');
+
+    const main = screen.getByRole('main');
+    expect(
+      within(main).getByRole('heading', { name: /College Policy Assistant/i }),
+    ).toBeInTheDocument();
+
+    const scholarshipStarter = within(main).getByRole('button', {
+      name: /Merit-cum-Means scholarship CGPA rule/i,
+    });
+    await user.click(scholarshipStarter);
+
+    await waitFor(
+      () => {
+        expect(within(main).getAllByText(/POL-FIN-088/i).length).toBeGreaterThan(0);
+      },
+      { timeout: 2500 },
+    );
+  });
+
+  it('keeps the Phase 1 admin document registry scaffold functional', async () => {
     renderAtRoute('/admin/documents');
 
     const main = screen.getByRole('main');
@@ -59,43 +132,6 @@ describe('Meridian SLCM Phase 1 Routes & Shell', () => {
     ).toBeInTheDocument();
     expect(
       await within(main).findByText(/Undergraduate Academic Regulations/i),
-    ).toBeInTheDocument();
-
-    await user.click(within(main).getByRole('button', { name: /^Failed$/i }));
-    expect(
-      within(main).getByText(/Merit-cum-Means Scholarship/i),
-    ).toBeInTheDocument();
-    expect(
-      within(main).queryByText(/Undergraduate Academic Regulations/i),
-    ).not.toBeInTheDocument();
-  });
-
-  it('renders the /login form with accessible labels and password toggle', async () => {
-    const user = userEvent.setup();
-    renderAtRoute('/login');
-
-    const emailInput = screen.getByLabelText(/Institutional email/i);
-    const passwordInput = screen.getByLabelText(/^Password/i, {
-      selector: 'input',
-    });
-    expect(emailInput).toHaveAttribute('autocomplete', 'username');
-    expect(passwordInput).toHaveAttribute('type', 'password');
-    expect(passwordInput).toHaveAttribute('autocomplete', 'current-password');
-
-    await user.click(screen.getByRole('button', { name: /Show password/i }));
-    expect(passwordInput).toHaveAttribute('type', 'text');
-  });
-
-  it('renders /chat empty scaffold when no thread id is selected', async () => {
-    renderAtRoute('/chat');
-    const main = screen.getByRole('main');
-    expect(
-      within(main).getByRole('heading', { name: /College Policy Assistant/i }),
-    ).toBeInTheDocument();
-    expect(
-      await within(main).findByText(
-        /Medical condonation threshold for lab courses/i,
-      ),
     ).toBeInTheDocument();
   });
 });

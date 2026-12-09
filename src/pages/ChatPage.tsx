@@ -1,62 +1,87 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  AlertCircle,
   AlertTriangle,
-  BookOpen,
   CheckCircle2,
+  ChevronDown,
   HelpCircle,
+  MessageSquarePlus,
   MessageSquareText,
-  Send,
+  RotateCcw,
+  Sparkles,
 } from 'lucide-react';
-import { Link, NavLink, useParams } from 'react-router-dom';
+import {
+  NavLink,
+  useLocation,
+  useNavigate,
+  useParams,
+} from 'react-router-dom';
 import {
   Badge,
   Button,
   Card,
   EmptyState,
   PageHeader,
-  type BadgeVariant,
 } from '@/components/ui';
-import { portalService } from '@/services';
+import {
+  ChatComposer,
+  ChatMessageItem,
+  EVIDENCE_STATUS_CONFIG,
+} from '@/components/chat';
+import { chatService, studentService } from '@/services';
 import type {
   ConversationSummary,
   ConversationThread,
   EvidenceStatus,
 } from '@/types';
 
-const STATUS_BADGE: Record<
-  EvidenceStatus,
-  { label: string; variant: BadgeVariant; icon: typeof CheckCircle2 }
-> = {
-  answered: {
-    label: 'Answered from Policy',
-    variant: 'success',
-    icon: CheckCircle2,
-  },
-  conflicting_evidence: {
-    label: 'Conflicting Evidence',
-    variant: 'warning',
-    icon: AlertTriangle,
-  },
-  insufficient_evidence: {
-    label: 'Insufficient Evidence',
-    variant: 'danger',
-    icon: HelpCircle,
-  },
+interface FailedAttempt {
+  conversationId: string;
+  prompt: string;
+  errorMessage: string;
+}
+
+interface ChatLocationState {
+  initialPrompt?: string;
+}
+
+const DOT_COLOR_BY_STATUS: Record<EvidenceStatus, string> = {
+  answered: 'bg-success',
+  conflicting_evidence: 'bg-warning',
+  insufficient_evidence: 'bg-danger',
 };
 
 export function ChatPage() {
   const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const locationState = location.state as ChatLocationState | null;
+
   const [threads, setThreads] = useState<ConversationSummary[]>([]);
-  const [threadResult, setThreadResult] = useState<{
+  const [threadState, setThreadState] = useState<{
     requestedId: string;
     thread: ConversationThread | null;
   } | null>(null);
+  const [composerValue, setComposerValue] = useState('');
+  const [isSending, setIsSending] = useState(false);
+  const [pendingPrompt, setPendingPrompt] = useState<string | null>(null);
+  const [failedAttempt, setFailedAttempt] = useState<FailedAttempt | null>(null);
+  const [mobileHistoryOpen, setMobileHistoryOpen] = useState(false);
+
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const handledInitialPromptRef = useRef<string | null>(null);
+
+  const suggestedPrompts = studentService.getSuggestedPrompts();
 
   useEffect(() => {
     const controller = new AbortController();
-    portalService
+    chatService
       .listConversations(controller.signal)
-      .then(setThreads)
+      .then((list) => {
+        if (!controller.signal.aborted) {
+          setThreads(list);
+        }
+      })
       .catch(() => {});
     return () => controller.abort();
   }, []);
@@ -67,218 +92,479 @@ export function ChatPage() {
     }
 
     const controller = new AbortController();
-    portalService
+    chatService
       .getConversationById(id, controller.signal)
       .then((thread) => {
         if (!controller.signal.aborted) {
-          setThreadResult({ requestedId: id, thread });
+          setThreadState({ requestedId: id, thread });
         }
       })
       .catch(() => {
         if (!controller.signal.aborted) {
-          setThreadResult({ requestedId: id, thread: null });
+          setThreadState({ requestedId: id, thread: null });
         }
       });
 
     return () => controller.abort();
   }, [id]);
 
-  const isLoadingThread = Boolean(id && threadResult?.requestedId !== id);
+  const isLoadingThread = Boolean(id && threadState?.requestedId !== id);
   const activeThread =
-    id && threadResult?.requestedId === id ? threadResult.thread : null;
+    id && threadState?.requestedId === id ? threadState.thread : null;
+
+  const sendToConversation = useCallback(
+    async (targetConversationId: string, promptText: string) => {
+      const trimmed = promptText.trim();
+      if (!trimmed) return;
+
+      setIsSending(true);
+      setPendingPrompt(trimmed);
+      setFailedAttempt(null);
+
+      try {
+        await chatService.sendMessage(targetConversationId, {
+          content: trimmed,
+        });
+        const [updatedThread, updatedList] = await Promise.all([
+          chatService.getConversationById(targetConversationId),
+          chatService.listConversations(),
+        ]);
+        setThreadState({
+          requestedId: targetConversationId,
+          thread: updatedThread,
+        });
+        setThreads(updatedList);
+        setPendingPrompt(null);
+      } catch (error) {
+        setPendingPrompt(null);
+        setFailedAttempt({
+          conversationId: targetConversationId,
+          prompt: trimmed,
+          errorMessage:
+            error instanceof Error
+              ? error.message
+              : 'Unable to retrieve policy answer. Please retry.',
+        });
+      } finally {
+        setIsSending(false);
+      }
+    },
+    [],
+  );
+
+  // Auto-send initialPrompt if navigated from Dashboard Quick Policy Inquiries
+  useEffect(() => {
+    const initialPrompt = locationState?.initialPrompt;
+    if (!id || !initialPrompt || handledInitialPromptRef.current === `${id}:${initialPrompt}`) {
+      return;
+    }
+    handledInitialPromptRef.current = `${id}:${initialPrompt}`;
+    navigate(location.pathname, { replace: true, state: null });
+    void sendToConversation(id, initialPrompt);
+  }, [id, location.pathname, locationState?.initialPrompt, navigate, sendToConversation]);
+
+  // Auto-scroll to latest message, thinking state, or error state
+  useEffect(() => {
+    const el = messagesEndRef.current;
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }
+  }, [activeThread?.messages.length, pendingPrompt, failedAttempt]);
+
+  async function handleStartBlankConversation() {
+    setFailedAttempt(null);
+    setPendingPrompt(null);
+    setComposerValue('');
+    setMobileHistoryOpen(false);
+    navigate('/chat');
+  }
+
+  async function handleSendPrompt(rawPrompt?: string) {
+    const text = (rawPrompt ?? composerValue).trim();
+    if (!text || isSending) return;
+
+    if (!rawPrompt) {
+      setComposerValue('');
+    }
+
+    if (!id) {
+      setIsSending(true);
+      setPendingPrompt(text);
+      try {
+        const created = await chatService.createConversation({
+          initialMessage: text,
+        });
+        const list = await chatService.listConversations();
+        setThreads(list);
+        navigate(`/chat/${created.id}`, {
+          state: { initialPrompt: text },
+        });
+      } catch (error) {
+        setIsSending(false);
+        setPendingPrompt(null);
+        setFailedAttempt({
+          conversationId: 'new',
+          prompt: text,
+          errorMessage:
+            error instanceof Error
+              ? error.message
+              : 'Failed to create conversation.',
+        });
+      }
+      return;
+    }
+
+    await sendToConversation(id, text);
+  }
+
+  async function handleRetryFailed() {
+    if (!failedAttempt || isSending) return;
+    if (failedAttempt.conversationId === 'new') {
+      await handleSendPrompt(failedAttempt.prompt);
+      return;
+    }
+    await sendToConversation(failedAttempt.conversationId, failedAttempt.prompt);
+  }
+
+  const activeThreadSummary = threads.find((t) => t.id === id);
 
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow={id ? `Thread · ${id}` : 'Policy RAG Workspace'}
+        eyebrow={id ? `Conversation · ${activeThread?.topic ?? 'Policy Inquiry'}` : 'Policy RAG Workspace'}
         title={activeThread ? activeThread.title : 'College Policy Assistant'}
-        description="Ask academic, examination, attendance, or residency questions. Answers cite approved documents and flag gaps or conflicting circulars."
+        description="Ask questions grounded in approved college ordinances. Answers cite document titles, page locators, and excerpts, and distinguish conflicting or insufficient evidence."
         actions={
-          <Link to="/chat" className="no-underline">
-            <Button variant="secondary" size="sm">
-              New Inquiry Scaffold
-            </Button>
-          </Link>
+          <Button
+            variant={id ? 'primary' : 'secondary'}
+            size="sm"
+            onClick={() => void handleStartBlankConversation()}
+            leftIcon={<MessageSquarePlus className="h-4 w-4" />}
+          >
+            New Conversation
+          </Button>
         }
       />
 
-      <div className="grid gap-6 lg:grid-cols-12">
-        {/* Conversation History Rail */}
-        <aside
-          aria-label="Conversation history"
-          className="lg:col-span-4 xl:col-span-3"
+      {/* Mobile Conversation Switcher */}
+      <div className="lg:hidden">
+        <button
+          type="button"
+          aria-expanded={mobileHistoryOpen}
+          onClick={() => setMobileHistoryOpen((prev) => !prev)}
+          className="flex w-full items-center justify-between rounded-[var(--radius-md)] border border-border-hairline bg-surface px-4 py-3 text-start text-sm font-medium text-ink-primary shadow-[var(--shadow-xs)] cursor-pointer"
         >
-          <Card padding="none">
-            <div className="border-b border-border-hairline px-4 py-3">
-              <h2 className="font-mono text-xs font-medium uppercase tracking-[0.08em] text-ink-muted">
-                Conversation History
-              </h2>
-            </div>
+          <span className="truncate">
+            {activeThreadSummary
+              ? `Thread: ${activeThreadSummary.title}`
+              : `Conversation History (${threads.length})`}
+          </span>
+          <ChevronDown
+            className={[
+              'h-4 w-4 shrink-0 text-ink-muted transition-transform duration-[var(--duration-fast)]',
+              mobileHistoryOpen ? 'rotate-180' : '',
+            ].join(' ')}
+            aria-hidden="true"
+          />
+        </button>
+
+        {mobileHistoryOpen ? (
+          <Card padding="none" className="mt-2 overflow-hidden">
             <ul className="divide-y divide-border-hairline">
               {threads.map((item) => (
                 <li key={item.id}>
                   <NavLink
                     to={`/chat/${item.id}`}
+                    onClick={() => setMobileHistoryOpen(false)}
                     className={({ isActive }) =>
                       [
-                        'block px-4 py-3.5 text-start no-underline transition-colors duration-[var(--duration-fast)]',
-                        isActive
-                          ? 'bg-accent-soft/75 border-s-2 border-accent'
-                          : 'hover:bg-surface-subtle/60',
+                        'flex items-start gap-2.5 px-4 py-3 no-underline',
+                        isActive ? 'bg-accent-soft/75' : 'hover:bg-surface-subtle',
                       ].join(' ')
                     }
                   >
-                    <p className="text-sm font-medium text-ink-primary">
-                      {item.title}
-                    </p>
-                    <p className="mt-1 font-mono text-[0.6875rem] text-ink-muted">
-                      {item.topic} · {item.updatedAt}
-                    </p>
+                    <span
+                      className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${DOT_COLOR_BY_STATUS[item.lastEvidenceStatus]}`}
+                      aria-hidden="true"
+                    />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-ink-primary">
+                        {item.title}
+                      </p>
+                      <p className="mt-0.5 font-mono text-[0.6875rem] text-ink-muted">
+                        {item.topic} · {item.updatedAt}
+                      </p>
+                    </div>
                   </NavLink>
                 </li>
               ))}
             </ul>
           </Card>
+        ) : null}
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-12">
+        {/* Desktop Conversation History Rail */}
+        <aside
+          aria-label="Conversation history"
+          className="hidden lg:block lg:col-span-4 xl:col-span-3"
+        >
+          <Card padding="none" className="sticky top-[calc(var(--topbar-height)+1.5rem)]">
+            <div className="flex items-center justify-between border-b border-border-hairline px-4 py-3">
+              <h2 className="font-mono text-xs font-medium uppercase tracking-[0.08em] text-ink-muted">
+                History ({threads.length})
+              </h2>
+              <button
+                type="button"
+                onClick={() => void handleStartBlankConversation()}
+                className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline cursor-pointer"
+              >
+                <MessageSquarePlus className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>New</span>
+              </button>
+            </div>
+            <ul className="max-h-[34rem] divide-y divide-border-hairline overflow-y-auto">
+              {threads.map((item) => {
+                const statusMeta = EVIDENCE_STATUS_CONFIG[item.lastEvidenceStatus];
+                return (
+                  <li key={item.id}>
+                    <NavLink
+                      to={`/chat/${item.id}`}
+                      className={({ isActive }) =>
+                        [
+                          'group relative block px-4 py-3.5 text-start no-underline transition-colors duration-[var(--duration-fast)]',
+                          isActive
+                            ? 'bg-accent-soft/75 border-s-2 border-accent'
+                            : 'hover:bg-surface-subtle/60',
+                        ].join(' ')
+                      }
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="text-sm font-medium leading-snug text-ink-primary group-hover:text-accent">
+                          {item.title}
+                        </p>
+                        <span
+                          title={statusMeta.label}
+                          aria-label={statusMeta.label}
+                          className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${DOT_COLOR_BY_STATUS[item.lastEvidenceStatus]}`}
+                        />
+                      </div>
+                      <p className="mt-1 font-mono text-[0.6875rem] text-ink-muted">
+                        {item.topic} · {item.updatedAt}
+                      </p>
+                    </NavLink>
+                  </li>
+                );
+              })}
+            </ul>
+          </Card>
         </aside>
 
-        {/* Thread Viewport */}
+        {/* Active Conversation Workspace */}
         <section
           aria-label="Policy conversation thread"
           className="lg:col-span-8 xl:col-span-9"
         >
-          <Card padding="none" className="flex min-h-[28rem] flex-col justify-between">
-            <div className="space-y-6 p-5 sm:p-6">
+          <Card padding="none" className="flex min-h-[34rem] flex-col justify-between overflow-hidden">
+            <div className="flex-1 space-y-5 p-4 sm:p-6">
               {!id ? (
-                <EmptyState
-                  icon={<MessageSquareText className="h-5 w-5" />}
-                  title="Select a policy thread or start a new inquiry"
-                  description="Phase 1 scaffolds the conversation layout, evidence badges, and citation architecture. Full RAG streaming and prompt submission will be wired in Phase 3."
-                  action={
-                    threads[0] ? (
-                      <Link to={`/chat/${threads[0].id}`} className="no-underline">
-                        <Button variant="secondary">
-                          Inspect Sample Cited Thread
-                        </Button>
-                      </Link>
-                    ) : null
-                  }
-                />
+                <div className="space-y-6 py-2">
+                  <div className="rounded-[var(--radius-md)] border border-border-hairline bg-surface-subtle/50 p-5 sm:p-6">
+                    <div className="flex items-start gap-3">
+                      <span
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border border-accent-border bg-accent-soft text-accent"
+                        aria-hidden="true"
+                      >
+                        <MessageSquareText className="h-4 w-4" />
+                      </span>
+                      <div>
+                        <h2 className="font-serif text-xl font-medium text-ink-primary">
+                          Ask a verified institutional policy question
+                        </h2>
+                        <p className="mt-1 max-w-[60ch] text-sm text-ink-secondary">
+                          Responses cite exact document titles, pages, and
+                          clauses, and classify answers by evidence reliability:
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <Badge
+                        variant="success"
+                        icon={<CheckCircle2 className="h-3 w-3" />}
+                      >
+                        Answered from Policy
+                      </Badge>
+                      <Badge
+                        variant="warning"
+                        icon={<AlertTriangle className="h-3 w-3" />}
+                      >
+                        Conflicting Evidence
+                      </Badge>
+                      <Badge
+                        variant="danger"
+                        icon={<HelpCircle className="h-3 w-3" />}
+                      >
+                        Insufficient Evidence
+                      </Badge>
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="mb-3 flex items-center gap-2">
+                      <Sparkles className="h-4 w-4 text-accent" aria-hidden="true" />
+                      <h3 className="font-mono text-xs font-medium uppercase tracking-[0.08em] text-ink-muted">
+                        Suggested Policy Prompts
+                      </h3>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {suggestedPrompts.map((item) => {
+                        const modeConfig = EVIDENCE_STATUS_CONFIG[item.expectedMode];
+                        const ModeIcon = modeConfig.icon;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            disabled={isSending}
+                            onClick={() => void handleSendPrompt(item.prompt)}
+                            className="group flex flex-col justify-between gap-2.5 rounded-[var(--radius-md)] border border-border-hairline bg-surface p-4 text-start transition-colors duration-[var(--duration-fast)] hover:border-accent-border hover:bg-accent-soft/35 cursor-pointer disabled:opacity-60"
+                          >
+                            <div>
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-mono text-[0.6875rem] uppercase tracking-[0.06em] text-ink-muted">
+                                  {item.topic}
+                                </span>
+                                <Badge
+                                  variant={modeConfig.variant}
+                                  icon={<ModeIcon className="h-3 w-3" />}
+                                >
+                                  {modeConfig.label}
+                                </Badge>
+                              </div>
+                              <p className="mt-2 text-sm font-semibold text-ink-primary group-hover:text-accent">
+                                {item.label}
+                              </p>
+                              <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
+                                “{item.prompt}”
+                              </p>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
               ) : isLoadingThread ? (
-                <p className="py-12 text-center text-sm text-ink-muted">
-                  Loading conversation record…
-                </p>
+                <div className="space-y-4 py-6">
+                  <div className="h-24 animate-pulse rounded-[var(--radius-md)] bg-surface-subtle" />
+                  <div className="h-36 animate-pulse rounded-[var(--radius-md)] bg-surface-subtle" />
+                </div>
               ) : !activeThread ? (
                 <EmptyState
                   icon={<HelpCircle className="h-5 w-5" />}
                   title="Conversation not found"
-                  description={`No conversation record matches identifier "${id}". Select an existing thread from the history rail.`}
+                  description={`No conversation record matches identifier "${id}". Start a new inquiry or select a thread from the history panel.`}
+                  action={
+                    <Button
+                      variant="secondary"
+                      onClick={() => void handleStartBlankConversation()}
+                    >
+                      Start New Inquiry
+                    </Button>
+                  }
                 />
               ) : (
-                <div className="space-y-6">
-                  {activeThread.messages.map((message) => {
-                    const isUser = message.role === 'user';
-                    const evidenceMeta = message.evidenceStatus
-                      ? STATUS_BADGE[message.evidenceStatus]
-                      : null;
-                    const StatusIcon = evidenceMeta?.icon;
+                <div className="space-y-5">
+                  {activeThread.messages.length === 0 && !pendingPrompt ? (
+                    <EmptyState
+                      icon={<MessageSquareText className="h-5 w-5" />}
+                      title="Ready for your policy question"
+                      description="Enter a question below to search approved college ordinances, handbooks, and active circulars."
+                    />
+                  ) : null}
 
-                    return (
-                      <article
-                        key={message.id}
-                        className={[
-                          'rounded-[var(--radius-md)] border p-4 sm:p-5',
-                          isUser
-                            ? 'border-border-hairline bg-surface-subtle/60'
-                            : 'border-border-hairline bg-surface',
-                        ].join(' ')}
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-mono text-xs font-medium uppercase tracking-[0.06em] text-ink-muted">
-                            {isUser ? 'Student Inquiry' : 'Meridian Policy Assistant'}
-                          </span>
-                          <div className="flex items-center gap-2">
-                            {evidenceMeta && StatusIcon ? (
-                              <Badge
-                                variant={evidenceMeta.variant}
-                                icon={<StatusIcon className="h-3 w-3" />}
-                              >
-                                {evidenceMeta.label}
-                              </Badge>
-                            ) : null}
-                            <span className="font-mono text-xs text-ink-muted">
-                              {message.timestamp}
-                            </span>
-                          </div>
-                        </div>
-
-                        <p className="mt-3 max-w-[68ch] text-sm leading-relaxed text-ink-primary">
-                          {message.content}
-                        </p>
-
-                        {message.citations && message.citations.length > 0 ? (
-                          <div className="mt-4 border-t border-border-hairline pt-4">
-                            <p className="font-mono text-[0.6875rem] font-medium uppercase tracking-[0.08em] text-ink-muted">
-                              Source Citations ({message.citations.length})
-                            </p>
-                            <ul className="mt-2.5 grid gap-3 sm:grid-cols-2">
-                              {message.citations.map((citation) => (
-                                <li
-                                  key={citation.id}
-                                  className="rounded-[var(--radius-sm)] border border-border-hairline bg-surface-subtle/50 p-3 text-xs"
-                                >
-                                  <div className="flex items-center gap-1.5 font-mono font-medium text-accent">
-                                    <BookOpen
-                                      className="h-3.5 w-3.5 shrink-0"
-                                      aria-hidden="true"
-                                    />
-                                    <span>{citation.documentCode}</span>
-                                  </div>
-                                  <p className="mt-1 font-semibold text-ink-primary">
-                                    {citation.documentTitle}
-                                  </p>
-                                  <p className="mt-0.5 text-ink-muted">
-                                    {citation.sectionRef} · {citation.effectiveTerm}
-                                  </p>
-                                  <blockquote className="mt-2 border-s-2 border-accent-border ps-2.5 italic text-ink-secondary">
-                                    “{citation.excerpt}”
-                                  </blockquote>
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
-                        ) : null}
-                      </article>
-                    );
-                  })}
+                  {activeThread.messages.map((message) => (
+                    <ChatMessageItem key={message.id} message={message} />
+                  ))}
                 </div>
               )}
+
+              {/* Optimistic Pending User Prompt + Thinking Indicator */}
+              {pendingPrompt ? (
+                <div className="space-y-4">
+                  <article className="slcm-message-enter ms-auto max-w-[44rem] rounded-[var(--radius-md)] border border-accent-border/50 bg-accent-soft/45 p-4 sm:p-5">
+                    <span className="font-mono text-xs font-medium uppercase tracking-[0.06em] text-ink-muted">
+                      You · Sending
+                    </span>
+                    <p className="mt-2 text-sm leading-relaxed text-ink-primary">
+                      {pendingPrompt}
+                    </p>
+                  </article>
+
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className="flex items-center gap-3 rounded-[var(--radius-md)] border border-border-hairline bg-surface-subtle/65 px-4 py-3.5 text-sm text-ink-secondary"
+                  >
+                    <span className="flex items-center gap-1" aria-hidden="true">
+                      <span className="slcm-pulse-dot h-2 w-2 rounded-full bg-accent" />
+                      <span className="slcm-pulse-dot h-2 w-2 rounded-full bg-accent [animation-delay:180ms]" />
+                      <span className="slcm-pulse-dot h-2 w-2 rounded-full bg-accent [animation-delay:360ms]" />
+                    </span>
+                    <span>
+                      Searching approved college documents &amp; verifying
+                      citations…
+                    </span>
+                  </div>
+                </div>
+              ) : null}
+
+              {/* Request Failure Banner with Retry */}
+              {failedAttempt && (!id || failedAttempt.conversationId === id || failedAttempt.conversationId === 'new') ? (
+                <div
+                  role="alert"
+                  className="rounded-[var(--radius-md)] border border-[var(--color-danger-border)] bg-danger-soft/75 p-4"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="flex items-start gap-2.5">
+                      <AlertCircle
+                        className="mt-0.5 h-4 w-4 shrink-0 text-danger"
+                        aria-hidden="true"
+                      />
+                      <div className="text-xs">
+                        <p className="font-semibold text-danger">
+                          Failed to send inquiry
+                        </p>
+                        <p className="mt-0.5 text-ink-secondary">
+                          {failedAttempt.errorMessage}
+                        </p>
+                        <p className="mt-1.5 font-mono text-[0.6875rem] text-ink-muted">
+                          Prompt: “{failedAttempt.prompt}”
+                        </p>
+                      </div>
+                    </div>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => void handleRetryFailed()}
+                      leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
+                    >
+                      Retry
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+
+              <div ref={messagesEndRef} />
             </div>
 
-            {/* Scaffold Composer Footer */}
-            <div className="border-t border-border-hairline bg-surface-subtle/50 p-4 sm:px-6">
-              <form
-                onSubmit={(e) => e.preventDefault()}
-                className="flex flex-col gap-2 sm:flex-row sm:items-center"
-              >
-                <label htmlFor="chat-scaffold-input" className="visually-hidden">
-                  Policy question composer (Phase 1 preview)
-                </label>
-                <input
-                  id="chat-scaffold-input"
-                  type="text"
-                  disabled
-                  placeholder="Ask about attendance, grading, or hostel ordinances (enabled in Phase 3)…"
-                  className="w-full rounded-[var(--radius-sm)] border border-border-subtle bg-surface px-3.5 py-2 text-sm text-ink-muted disabled:cursor-not-allowed disabled:opacity-75"
-                />
-                <Button
-                  type="submit"
-                  disabled
-                  rightIcon={<Send className="h-3.5 w-3.5" />}
-                >
-                  Send
-                </Button>
-              </form>
-            </div>
+            <ChatComposer
+              value={composerValue}
+              onChange={setComposerValue}
+              onSubmit={() => void handleSendPrompt()}
+              disabled={Boolean(id && !isLoadingThread && !activeThread)}
+              isSending={isSending}
+            />
           </Card>
         </section>
       </div>

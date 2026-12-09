@@ -1,0 +1,323 @@
+import { CITATION_LIBRARY, MOCK_CONVERSATIONS } from '@/mock';
+import type {
+  ChatMessage,
+  ConversationSummary,
+  ConversationThread,
+  CreateConversationRequest,
+  EvidenceStatus,
+  SendMessageRequest,
+  SendMessageResponse,
+  SourceCitation,
+} from '@/types';
+import { ApiError, apiClient } from './apiClient';
+
+const USE_REMOTE_API = Boolean(import.meta.env.VITE_API_BASE_URL);
+
+// Stateful in-memory conversation store for Phase 2 standalone mock interactions.
+let mockThreads: ConversationThread[] = MOCK_CONVERSATIONS.map((thread) => ({
+  ...thread,
+  messages: [...thread.messages],
+}));
+
+function formatClockTime(date: Date): string {
+  return date.toLocaleTimeString('en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function delay(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException('Aborted', 'AbortError'));
+      return;
+    }
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(timer);
+        reject(new DOMException('Aborted', 'AbortError'));
+      },
+      { once: true },
+    );
+  });
+}
+
+function buildMockAssistantReply(prompt: string): {
+  content: string;
+  evidenceStatus: EvidenceStatus;
+  citations: SourceCitation[];
+  topic: string;
+} {
+  const lower = prompt.toLowerCase();
+
+  if (lower.includes('makeup') || lower.includes('make-up') || lower.includes('exam') || lower.includes('deadline')) {
+    return {
+      topic: 'Examinations & Grading',
+      evidenceStatus: 'conflicting_evidence',
+      citations: [CITATION_LIBRARY.makeupBase, CITATION_LIBRARY.makeupCircular],
+      content: [
+        'Conflicting policy guidance exists across two currently active examination records:',
+        '',
+        '- **Examination & Grading Handbook (`POL-EXM-201`):** Specifies a **5-working-day** filing deadline and limits fee waivers to bereavement or hospitalization.',
+        '- **Autumn 2026 Examination Addendum (`CIR-EXM-019`):** Extends the Autumn 2026 window to **7 working days** and grants an automatic waiver for first-time medical filings.',
+        '',
+        'Consult the **Controller of Examinations** to confirm which deadline governs your specific course code.',
+      ].join('\n'),
+    };
+  }
+
+  if (lower.includes('scholarship') || lower.includes('cgpa') || lower.includes('merit') || lower.includes('remission')) {
+    return {
+      topic: 'Financial Aid & Scholarships',
+      evidenceStatus: 'answered',
+      citations: [CITATION_LIBRARY.scholarship],
+      content: [
+        'To renew a **Merit-cum-Means Scholarship** under `POL-FIN-088`:',
+        '',
+        '- Maintain a cumulative GPA (**CGPA**) of **7.00 or higher** at the end of each academic year.',
+        '- Carry **zero active disciplinary sanctions**.',
+        '- Clear any backlog courses within **two consecutive semesters**.',
+      ].join('\n'),
+    };
+  }
+
+  if (lower.includes('overload') || lower.includes('credit') || lower.includes('elective')) {
+    return {
+      topic: 'Academic Regulations',
+      evidenceStatus: 'answered',
+      citations: [CITATION_LIBRARY.overload],
+      content: [
+        'Under **Section 9.1 of `POL-ACD-104`**, students in **Good Academic Standing** with a **CGPA of 7.50 or above** may register for up to **4 additional elective credits** in a regular semester, subject to faculty advisor endorsement.',
+      ].join('\n'),
+    };
+  }
+
+  if (lower.includes('attendance') || lower.includes('medical') || lower.includes('condonation') || lower.includes('lab')) {
+    return {
+      topic: 'Attendance & Leave',
+      evidenceStatus: 'answered',
+      citations: [CITATION_LIBRARY.attendance],
+      content: [
+        'Per **Section 6.3 of `POL-ACD-104`**:',
+        '',
+        '- Minimum attendance is **75%** per registered theory or laboratory course.',
+        '- Up to **10% medical condonation** (down to **65%**) is permitted when countersigned by the Institute Medical Officer within **7 working days** of resuming classes.',
+      ].join('\n'),
+    };
+  }
+
+  if (lower.includes('hostel') || lower.includes('internship') || lower.includes('summer') || lower.includes('unpaid')) {
+    return {
+      topic: 'Hostel & Campus Life',
+      evidenceStatus: 'insufficient_evidence',
+      citations: [CITATION_LIBRARY.hostelRetention],
+      content: [
+        'The approved document corpus does **not contain sufficient evidence** to confirm fee exemptions for your specific scenario.',
+        '',
+        'The **Hostel Residency Policy (`POL-HST-302`)** governs on-campus faculty-mentored research retention, but off-campus internship fee exemptions are not indexed in approved circulars. Please contact the **Chief Warden Office** for an official ruling.',
+      ].join('\n'),
+    };
+  }
+
+  return {
+    topic: 'General Policy Inquiry',
+    evidenceStatus: 'insufficient_evidence',
+    citations: [],
+    content: [
+      '**Insufficient evidence** found in the currently indexed college policy documents to give a verified answer for this question.',
+      '',
+      'To avoid unverified guidance, try narrowing your question to **attendance condonation**, **make-up exams**, **credit overload**, **scholarship CGPA criteria**, or **hostel retention**—or consult your Faculty Advisor (`Dr. Meera Subramanian`).',
+    ].join('\n'),
+  };
+}
+
+function toSummary(thread: ConversationThread): ConversationSummary {
+  const { messages: _messages, ...summary } = thread;
+  return summary;
+}
+
+export const chatService = {
+  async listConversations(signal?: AbortSignal): Promise<ConversationSummary[]> {
+    if (USE_REMOTE_API) {
+      return apiClient.get<ConversationSummary[]>('/api/v1/conversations', {
+        signal,
+      });
+    }
+
+    return [...mockThreads]
+      .sort((a, b) => b.updatedAtIso.localeCompare(a.updatedAtIso))
+      .map(toSummary);
+  },
+
+  async createConversation(
+    payload: CreateConversationRequest = {},
+    signal?: AbortSignal,
+  ): Promise<ConversationThread> {
+    if (USE_REMOTE_API) {
+      return apiClient.post<ConversationThread>(
+        '/api/v1/conversations',
+        payload,
+        { signal },
+      );
+    }
+
+    await delay(180, signal);
+    const now = new Date();
+    const id = `conv-${now.getTime()}`;
+    const rawTitle = payload.title?.trim() || payload.initialMessage?.trim();
+    const title =
+      rawTitle && rawTitle.length > 0
+        ? rawTitle.slice(0, 64) + (rawTitle.length > 64 ? '…' : '')
+        : 'New Policy Inquiry';
+
+    const newThread: ConversationThread = {
+      id,
+      title,
+      topic: payload.topic ?? 'Policy Inquiry',
+      updatedAt: 'Just now',
+      updatedAtIso: now.toISOString(),
+      messageCount: 0,
+      lastEvidenceStatus: 'answered',
+      preview: 'New inquiry started — awaiting first policy question.',
+      isSeededDemo: false,
+      messages: [],
+    };
+
+    mockThreads = [newThread, ...mockThreads];
+    return newThread;
+  },
+
+  async getConversationMessages(
+    conversationId: string,
+    signal?: AbortSignal,
+  ): Promise<ChatMessage[]> {
+    if (USE_REMOTE_API) {
+      return apiClient.get<ChatMessage[]>(
+        `/api/v1/conversations/${encodeURIComponent(conversationId)}/messages`,
+        { signal },
+      );
+    }
+
+    await delay(140, signal);
+    const found = mockThreads.find((t) => t.id === conversationId);
+    if (!found) {
+      throw new ApiError('Conversation not found', 404);
+    }
+    return [...found.messages];
+  },
+
+  async getConversationById(
+    conversationId: string,
+    signal?: AbortSignal,
+  ): Promise<ConversationThread | null> {
+    if (USE_REMOTE_API) {
+      const [conversations, messages] = await Promise.all([
+        chatService.listConversations(signal),
+        chatService.getConversationMessages(conversationId, signal),
+      ]);
+      const summary = conversations.find((c) => c.id === conversationId);
+      if (!summary) return null;
+      return { ...summary, messages };
+    }
+
+    await delay(100, signal);
+    const found = mockThreads.find((t) => t.id === conversationId);
+    return found ? { ...found, messages: [...found.messages] } : null;
+  },
+
+  async sendMessage(
+    conversationId: string,
+    payload: SendMessageRequest,
+    signal?: AbortSignal,
+  ): Promise<SendMessageResponse> {
+    if (USE_REMOTE_API) {
+      return apiClient.post<SendMessageResponse>(
+        `/api/v1/conversations/${encodeURIComponent(conversationId)}/messages`,
+        payload,
+        { signal },
+      );
+    }
+
+    await delay(650, signal);
+
+    const content = payload.content.trim();
+    const lower = content.toLowerCase();
+
+    if (lower.includes('simulate error') || lower.includes('trigger error')) {
+      throw new ApiError(
+        'Policy retrieval service temporarily timed out. Your prompt is preserved—please retry.',
+        503,
+      );
+    }
+
+    const threadIndex = mockThreads.findIndex((t) => t.id === conversationId);
+    if (threadIndex === -1) {
+      throw new ApiError('Conversation not found', 404);
+    }
+
+    const now = new Date();
+    const timestamp = formatClockTime(now);
+    const reply = buildMockAssistantReply(content);
+
+    const userMessage: ChatMessage = {
+      id: `msg-u-${now.getTime()}`,
+      conversationId,
+      role: 'user',
+      content,
+      timestamp,
+      createdAtIso: now.toISOString(),
+    };
+
+    const assistantMessage: ChatMessage = {
+      id: `msg-a-${now.getTime() + 1}`,
+      conversationId,
+      role: 'assistant',
+      content: reply.content,
+      timestamp,
+      createdAtIso: new Date(now.getTime() + 1).toISOString(),
+      evidenceStatus: reply.evidenceStatus,
+      citations: reply.citations,
+    };
+
+    const currentThread = mockThreads[threadIndex];
+    const updatedTitle =
+      currentThread.messages.length === 0
+        ? content.slice(0, 62) + (content.length > 62 ? '…' : '')
+        : currentThread.title;
+
+    const updatedThread: ConversationThread = {
+      ...currentThread,
+      title: updatedTitle,
+      topic:
+        currentThread.messages.length === 0
+          ? reply.topic
+          : currentThread.topic,
+      updatedAt: `Today, ${timestamp}`,
+      updatedAtIso: assistantMessage.createdAtIso,
+      messageCount: currentThread.messages.length + 2,
+      lastEvidenceStatus: reply.evidenceStatus,
+      preview: reply.content.replace(/[*#`>-]/g, '').slice(0, 140),
+      messages: [...currentThread.messages, userMessage, assistantMessage],
+    };
+
+    mockThreads = mockThreads.map((t, idx) =>
+      idx === threadIndex ? updatedThread : t,
+    );
+
+    return {
+      userMessage,
+      assistantMessage,
+      conversation: toSummary(updatedThread),
+    };
+  },
+
+  resetMockStore(): void {
+    mockThreads = MOCK_CONVERSATIONS.map((thread) => ({
+      ...thread,
+      messages: [...thread.messages],
+    }));
+  },
+};
+

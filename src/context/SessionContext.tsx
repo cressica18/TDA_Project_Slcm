@@ -1,48 +1,81 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
-import { MOCK_ADMIN_USER, MOCK_STUDENT_USER } from '@/mock';
-import type { UserProfile, UserRole } from '@/types';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
+import { MOCK_STUDENT_USER } from '@/mock';
+import { authService } from '@/services';
+import type { LoginCredentials, UserProfile, UserRole } from '@/types';
 import { SessionContext, type SessionContextValue } from './useSession';
 
-const USER_BY_ROLE: Record<UserRole, UserProfile> = {
-  student: MOCK_STUDENT_USER,
-  admin: MOCK_ADMIN_USER,
-};
-
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [role, setRole] = useState<UserRole>('student');
-  const [customEmail, setCustomEmail] = useState<string | null>(null);
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(true);
+  const [user, setUser] = useState<UserProfile | null>(MOCK_STUDENT_USER);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
+
+  const refreshSession = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const currentUser = await authService.getCurrentUser();
+      setUser(currentUser);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    authService
+      .getCurrentUser(controller.signal)
+      .then((currentUser) => {
+        if (!controller.signal.aborted) {
+          setUser(currentUser);
+        }
+      })
+      .catch(() => {});
+
+    return () => controller.abort();
+  }, []);
+
+  const login = useCallback(async (credentials: LoginCredentials) => {
+    setIsLoading(true);
+    try {
+      const authenticatedUser = await authService.login(credentials);
+      setUser(authenticatedUser);
+      return authenticatedUser;
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  const logout = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      await authService.logout();
+      setUser(null);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
 
   const switchRole = useCallback((nextRole: UserRole) => {
-    setRole(nextRole);
-    setCustomEmail(null);
-    setIsAuthenticated(true);
+    const nextUser = authService.setMockRolePreview(nextRole);
+    setUser(nextUser);
   }, []);
 
-  const signInDemo = useCallback((email: string, nextRole: UserRole = 'student') => {
-    setRole(nextRole);
-    setCustomEmail(email.trim() || null);
-    setIsAuthenticated(true);
-  }, []);
-
-  const signOut = useCallback(() => {
-    setIsAuthenticated(false);
-  }, []);
-
-  const value = useMemo<SessionContextValue>(() => {
-    const baseUser = USER_BY_ROLE[role];
-    const user: UserProfile = customEmail
-      ? { ...baseUser, email: customEmail }
-      : baseUser;
-
-    return {
+  const value = useMemo<SessionContextValue>(
+    () => ({
       user,
-      isAuthenticated,
+      isAuthenticated: Boolean(user),
+      isLoading,
+      login,
+      logout,
+      refreshSession,
       switchRole,
-      signInDemo,
-      signOut,
-    };
-  }, [role, customEmail, isAuthenticated, switchRole, signInDemo, signOut]);
+    }),
+    [user, isLoading, login, logout, refreshSession, switchRole],
+  );
 
   return (
     <SessionContext.Provider value={value}>{children}</SessionContext.Provider>

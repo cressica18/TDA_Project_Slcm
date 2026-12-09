@@ -1,4 +1,4 @@
-import { Menu, ShieldCheck, GraduationCap } from 'lucide-react';
+import { GraduationCap, Menu, ShieldCheck } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useSession } from '@/context/useSession';
 import { ROUTE_TITLES } from './navigationConfig';
@@ -62,11 +62,11 @@ export function TopBar({
           <button
             type="button"
             onClick={() => switchRole('student')}
-            aria-pressed={user.role === 'student'}
+            aria-pressed={user?.role === 'student'}
             className={[
               'inline-flex items-center gap-1.5 rounded-[calc(var(--radius-sm)-2px)] px-2.5 py-1 text-xs font-medium cursor-pointer',
               'transition-colors duration-[var(--duration-fast)]',
-              user.role === 'student'
+              user?.role === 'student'
                 ? 'bg-surface text-ink-primary shadow-[var(--shadow-xs)]'
                 : 'text-ink-muted hover:text-ink-primary',
             ].join(' ')}
@@ -77,11 +77,11 @@ export function TopBar({
           <button
             type="button"
             onClick={() => switchRole('admin')}
-            aria-pressed={user.role === 'admin'}
+            aria-pressed={user?.role === 'admin'}
             className={[
               'inline-flex items-center gap-1.5 rounded-[calc(var(--radius-sm)-2px)] px-2.5 py-1 text-xs font-medium cursor-pointer',
               'transition-colors duration-[var(--duration-fast)]',
-              user.role === 'admin'
+              user?.role === 'admin'
                 ? 'bg-surface text-ink-primary shadow-[var(--shadow-xs)]'
                 : 'text-ink-muted hover:text-ink-primary',
             ].join(' ')}
@@ -95,7 +95,7 @@ export function TopBar({
           to="/login"
           className="hidden sm:inline-flex h-8 items-center rounded-[var(--radius-sm)] border border-border-subtle bg-surface px-3 text-xs font-medium text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary no-underline"
         >
-          Sign in
+          {user ? 'Sign in' : 'Log in'}
         </Link>
       </div>
     </header>

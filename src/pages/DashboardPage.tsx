@@ -1,13 +1,18 @@
 import { useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowUpRight,
   BookOpenCheck,
+  CalendarClock,
   CheckCircle2,
-  AlertTriangle,
+  Database,
+  FileText,
   HelpCircle,
+  Mail,
   MessageSquarePlus,
+  Sparkles,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Badge,
   Button,
@@ -15,12 +20,18 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  EmptyState,
   PageHeader,
   type BadgeVariant,
 } from '@/components/ui';
 import { useSession } from '@/context/useSession';
-import { portalService } from '@/services';
-import type { ConversationSummary, EvidenceStatus } from '@/types';
+import { chatService, studentService } from '@/services';
+import type {
+  AcademicActivityItem,
+  ConversationSummary,
+  EvidenceStatus,
+  UserProfile,
+} from '@/types';
 
 const EVIDENCE_META: Record<
   EvidenceStatus,
@@ -43,92 +54,205 @@ const EVIDENCE_META: Record<
   },
 };
 
+const ACTIVITY_ICON = {
+  policy: FileText,
+  academic: BookOpenCheck,
+  calendar: CalendarClock,
+};
+
+function getGreetingByHour(date: Date = new Date()): string {
+  const hour = date.getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
 export function DashboardPage() {
-  const { user } = useSession();
+  const navigate = useNavigate();
+  const { user: sessionUser } = useSession();
+
+  const [profile, setProfile] = useState<UserProfile | null>(sessionUser);
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
+  const [activities, setActivities] = useState<AcademicActivityItem[]>([]);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [isStartingChat, setIsStartingChat] = useState<boolean>(false);
+
+  const suggestedPrompts = studentService.getSuggestedPrompts();
 
   useEffect(() => {
     const controller = new AbortController();
-    portalService
-      .listConversations(controller.signal)
-      .then(setConversations)
-      .catch(() => {
-        // Handled cleanly in Phase 2/3 error boundary
-      });
+
+    async function loadDashboard() {
+      setIsLoading(true);
+      setLoadError(null);
+      try {
+        const [studentProfile, conversationList, activityItems] =
+          await Promise.all([
+            studentService.getProfile(controller.signal),
+            chatService.listConversations(controller.signal),
+            studentService.getAcademicActivity(controller.signal),
+          ]);
+        if (!controller.signal.aborted) {
+          setProfile(sessionUser?.role === 'admin' ? sessionUser : studentProfile);
+          setConversations(conversationList);
+          setActivities(activityItems);
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setLoadError(
+            error instanceof Error
+              ? error.message
+              : 'Unable to load dashboard records.',
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    void loadDashboard();
     return () => controller.abort();
-  }, []);
+  }, [sessionUser]);
+
+  async function handleStartNewConversation(initialPrompt?: string) {
+    setIsStartingChat(true);
+    try {
+      const created = await chatService.createConversation(
+        initialPrompt ? { initialMessage: initialPrompt } : {},
+      );
+      navigate(`/chat/${created.id}`, {
+        state: initialPrompt ? { initialPrompt } : undefined,
+      });
+    } finally {
+      setIsStartingChat(false);
+    }
+  }
+
+  const displayUser = profile ?? sessionUser;
+  const firstName = displayUser?.name.split(' ')[0] ?? 'Student';
 
   return (
     <div className="space-y-8">
       <PageHeader
-        eyebrow={`${user.academicYear} · ${user.registrationNumber}`}
-        title={`Academic Overview, ${user.name}`}
-        description="Your institutional standing, current semester enrollment context, and recent policy inquiries grounded in approved college ordinances."
+        eyebrow={`${displayUser?.academicYear ?? '2026–27'} · ${displayUser?.registrationNumber ?? 'REG-DEMO'}`}
+        title={`${getGreetingByHour()}, ${firstName}`}
+        description="Review your academic profile, resume policy inquiries with verified institutional citations, or launch a new policy conversation."
         actions={
           <>
-            <Link to="/chat" className="no-underline">
-              <Button leftIcon={<MessageSquarePlus className="h-4 w-4" />}>
-                Ask Policy Assistant
-              </Button>
-            </Link>
-            {user.role === 'admin' ? (
-              <Link to="/admin/documents" className="no-underline">
-                <Button variant="secondary">Manage Corpus</Button>
-              </Link>
-            ) : null}
+            <Badge variant="brass" icon={<Database className="h-3 w-3" />}>
+              Seeded Demo Data
+            </Badge>
+            <Button
+              onClick={() => void handleStartNewConversation()}
+              loading={isStartingChat}
+              leftIcon={<MessageSquarePlus className="h-4 w-4" />}
+            >
+              New Policy Chat
+            </Button>
           </>
         }
       />
 
-      {/* Academic Profile Strip */}
-      <section aria-labelledby="profile-summary-heading">
-        <h2 id="profile-summary-heading" className="visually-hidden">
-          Student Academic Profile Summary
-        </h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Card padding="md">
-            <p className="font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-ink-muted">
-              Department &amp; Program
-            </p>
-            <p className="mt-2 text-base font-semibold text-ink-primary">
-              {user.department}
-            </p>
-            <p className="mt-1 text-sm text-ink-secondary">{user.program}</p>
-          </Card>
+      {loadError ? (
+        <Card padding="md" className="border-[var(--color-danger-border)] bg-danger-soft/60">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm font-medium text-danger">{loadError}</p>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => navigate(0)}
+            >
+              Reload
+            </Button>
+          </div>
+        </Card>
+      ) : null}
 
-          <Card padding="md">
-            <p className="font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-ink-muted">
-              Semester &amp; Standing
-            </p>
-            <p className="mt-2 text-base font-semibold text-ink-primary">
-              {user.semester ? `Semester ${user.semester}` : 'Administrative Governance'}
-            </p>
-            <div className="mt-1.5">
-              <Badge variant="success">
-                {user.standing ?? 'Active Record'}
-              </Badge>
-            </div>
-          </Card>
-
-          <Card padding="md" className="sm:col-span-2 lg:col-span-1">
-            <p className="font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-ink-muted">
-              Academic Advisor &amp; ID
-            </p>
-            <p className="mt-2 text-base font-semibold text-ink-primary">
-              {user.advisorName ?? 'Office of the Registrar'}
-            </p>
-            <p className="mt-1 font-mono text-xs text-ink-secondary">
-              {user.email}
-            </p>
-          </Card>
+      {/* Student Profile Details */}
+      <section aria-labelledby="student-profile-heading">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2
+            id="student-profile-heading"
+            className="font-mono text-xs font-medium uppercase tracking-[0.08em] text-ink-muted"
+          >
+            Student Academic Record
+          </h2>
+          <span className="text-xs text-ink-muted">
+            Demo profile fixture · Synced with <code className="font-mono">/api/v1/students/me</code>
+          </span>
         </div>
+
+        <Card padding="md">
+          <dl className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <dt className="font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-ink-muted">
+                Student Name
+              </dt>
+              <dd className="mt-1.5 text-base font-semibold text-ink-primary">
+                {displayUser?.name ?? '—'}
+              </dd>
+              <dd className="mt-1 flex items-center gap-1.5 text-xs text-ink-secondary">
+                <Mail className="h-3.5 w-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
+                <span className="truncate font-mono">
+                  {displayUser?.email ?? '—'}
+                </span>
+              </dd>
+            </div>
+
+            <div>
+              <dt className="font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-ink-muted">
+                Department
+              </dt>
+              <dd className="mt-1.5 text-base font-semibold text-ink-primary">
+                {displayUser?.department ?? '—'}
+              </dd>
+              <dd className="mt-1 text-xs text-ink-secondary">
+                {displayUser?.program ?? '—'}
+              </dd>
+            </div>
+
+            <div>
+              <dt className="font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-ink-muted">
+                Current Semester
+              </dt>
+              <dd className="mt-1.5 text-base font-semibold text-ink-primary">
+                {displayUser?.semester
+                  ? `Semester ${displayUser.semester}`
+                  : 'Administrative Role'}
+              </dd>
+              <dd className="mt-1.5">
+                <Badge variant="success">
+                  {displayUser?.standing ?? 'Active Record'}
+                </Badge>
+              </dd>
+            </div>
+
+            <div>
+              <dt className="font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-ink-muted">
+                Progress &amp; Advisor
+              </dt>
+              <dd className="mt-1.5 font-mono text-sm font-semibold tabular-nums text-ink-primary">
+                {displayUser?.cgpa
+                  ? `CGPA ${displayUser.cgpa} · ${displayUser.creditsCompleted ?? 0}/${displayUser.creditsRequired ?? 160} cr`
+                  : displayUser?.registrationNumber ?? '—'}
+              </dd>
+              <dd className="mt-1 text-xs text-ink-secondary">
+                Advisor: {displayUser?.advisorName ?? 'Office of Academic Affairs'}
+              </dd>
+            </div>
+          </dl>
+        </Card>
       </section>
 
-      {/* Main Grid: Recent Conversations + Governance Snapshot */}
+      {/* Main Content Grid */}
       <div className="grid gap-6 lg:grid-cols-12">
+        {/* Recent Conversations */}
         <section
           aria-labelledby="recent-conversations-heading"
-          className="lg:col-span-8"
+          className="lg:col-span-7 xl:col-span-8"
         >
           <Card padding="none">
             <div className="p-5 sm:p-6">
@@ -140,119 +264,179 @@ export function DashboardPage() {
                     </span>
                   </CardTitle>
                   <CardDescription>
-                    Resume previous inquiries or inspect source citations and
-                    evidence verdicts.
+                    Select a thread to review cited ordinances, evidence status,
+                    or ask follow-up questions.
                   </CardDescription>
                 </div>
                 <Link
                   to="/chat"
                   className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline no-underline"
                 >
-                  <span>Open workspace</span>
+                  <span>All conversations</span>
                   <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </CardHeader>
             </div>
 
-            <ul className="divide-y divide-border-hairline border-t border-border-hairline">
-              {conversations.map((thread) => {
-                const status = EVIDENCE_META[thread.lastEvidenceStatus];
-                const StatusIcon = status.icon;
-
-                return (
-                  <li key={thread.id}>
-                    <Link
-                      to={`/chat/${thread.id}`}
-                      className="group flex flex-col gap-2 px-5 py-4 transition-colors duration-[var(--duration-fast)] hover:bg-surface-subtle/60 sm:px-6 no-underline"
+            {isLoading ? (
+              <div className="space-y-3 border-t border-border-hairline p-6">
+                <div className="h-16 animate-pulse rounded-[var(--radius-sm)] bg-surface-subtle" />
+                <div className="h-16 animate-pulse rounded-[var(--radius-sm)] bg-surface-subtle" />
+              </div>
+            ) : conversations.length === 0 ? (
+              <div className="border-t border-border-hairline p-6">
+                <EmptyState
+                  title="No policy conversations yet"
+                  description="Start your first conversation with the Meridian Policy Assistant to receive cited answers from approved college documents."
+                  action={
+                    <Button
+                      onClick={() => void handleStartNewConversation()}
+                      leftIcon={<MessageSquarePlus className="h-4 w-4" />}
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-sm font-semibold text-ink-primary group-hover:text-accent">
-                          {thread.title}
-                        </span>
-                        <Badge
-                          variant={status.variant}
-                          icon={<StatusIcon className="h-3 w-3" />}
-                        >
-                          {status.label}
-                        </Badge>
-                      </div>
-                      <p className="line-clamp-2 text-sm text-ink-secondary">
-                        {thread.preview}
-                      </p>
-                      <div className="flex flex-wrap items-center gap-3 text-xs text-ink-muted">
-                        <span>{thread.topic}</span>
-                        <span aria-hidden="true">·</span>
-                        <span className="font-mono">{thread.updatedAt}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{thread.messageCount} messages</span>
-                      </div>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
+                      Start conversation
+                    </Button>
+                  }
+                />
+              </div>
+            ) : (
+              <ul className="divide-y divide-border-hairline border-t border-border-hairline">
+                {conversations.map((thread) => {
+                  const status = EVIDENCE_META[thread.lastEvidenceStatus];
+                  const StatusIcon = status.icon;
+
+                  return (
+                    <li key={thread.id}>
+                      <Link
+                        to={`/chat/${thread.id}`}
+                        className="group flex flex-col gap-2 px-5 py-4 transition-colors duration-[var(--duration-fast)] hover:bg-surface-subtle/60 sm:px-6 no-underline"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-sm font-semibold text-ink-primary group-hover:text-accent">
+                            {thread.title}
+                          </span>
+                          <Badge
+                            variant={status.variant}
+                            icon={<StatusIcon className="h-3 w-3" />}
+                          >
+                            {status.label}
+                          </Badge>
+                        </div>
+                        <p className="line-clamp-2 text-sm text-ink-secondary">
+                          {thread.preview}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-2.5 text-xs text-ink-muted">
+                          <span>{thread.topic}</span>
+                          <span aria-hidden="true">·</span>
+                          <time
+                            dateTime={thread.updatedAtIso}
+                            className="font-mono"
+                          >
+                            {thread.updatedAt}
+                          </time>
+                          <span aria-hidden="true">·</span>
+                          <span className="tabular-nums">
+                            {thread.messageCount} messages
+                          </span>
+                          {thread.isSeededDemo ? (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="font-mono text-[0.6875rem] text-brass">
+                                Seeded demo
+                              </span>
+                            </>
+                          ) : null}
+                        </div>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </Card>
         </section>
 
-        <aside aria-label="Portal roadmap and corpus readiness" className="lg:col-span-4 space-y-4">
-          <Card tone="subtle" padding="md">
-            <div className="flex items-start gap-3">
-              <span
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border border-accent-border bg-accent-soft text-accent"
-                aria-hidden="true"
-              >
-                <BookOpenCheck className="h-4 w-4" />
-              </span>
-              <div>
-                <h2 className="text-sm font-semibold text-ink-primary">
-                  Evidence-First Policy RAG
-                </h2>
-                <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
-                  Responses distinguish verified answers, conflicting circulars,
-                  and documentation gaps before advising students.
-                </p>
-              </div>
+        {/* Quick Inquiry Launchers & Recent Academic Activity */}
+        <aside
+          aria-label="Quick inquiries and academic updates"
+          className="space-y-6 lg:col-span-5 xl:col-span-4"
+        >
+          <Card padding="md">
+            <div className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-accent" aria-hidden="true" />
+              <h2 className="text-sm font-semibold text-ink-primary">
+                Quick Policy Inquiries
+              </h2>
             </div>
-            <div className="mt-4 border-t border-border-hairline pt-3 text-xs text-ink-muted">
-              Phase 1 structural scaffold · Interactive widgets arrive in
-              subsequent phases.
+            <p className="mt-1 text-xs text-ink-muted">
+              Launch a fresh conversation pre-filled with common student policy
+              questions.
+            </p>
+            <div className="mt-3.5 flex flex-col gap-2">
+              {suggestedPrompts.slice(0, 3).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  disabled={isStartingChat}
+                  onClick={() => void handleStartNewConversation(item.prompt)}
+                  className="group flex items-start justify-between gap-2 rounded-[var(--radius-sm)] border border-border-hairline bg-surface-subtle/55 px-3 py-2.5 text-start text-xs transition-colors duration-[var(--duration-fast)] hover:border-accent-border hover:bg-accent-soft/50 cursor-pointer disabled:opacity-60"
+                >
+                  <div>
+                    <span className="block font-medium text-ink-primary group-hover:text-accent">
+                      {item.label}
+                    </span>
+                    <span className="mt-0.5 block font-mono text-[0.6875rem] text-ink-muted">
+                      {item.topic}
+                    </span>
+                  </div>
+                  <ArrowUpRight
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-muted group-hover:text-accent"
+                    aria-hidden="true"
+                  />
+                </button>
+              ))}
             </div>
           </Card>
 
           <Card padding="md">
             <h2 className="text-sm font-semibold text-ink-primary">
-              Quick Route Directory
+              Recent Academic &amp; Policy Notices
             </h2>
-            <ul className="mt-3 space-y-2 text-sm">
-              <li>
-                <Link
-                  to="/chat"
-                  className="flex items-center justify-between rounded-[var(--radius-sm)] px-2.5 py-2 text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary no-underline"
-                >
-                  <span>Policy Assistant Workspace</span>
-                  <span className="font-mono text-xs text-ink-muted">/chat</span>
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/admin/documents"
-                  className="flex items-center justify-between rounded-[var(--radius-sm)] px-2.5 py-2 text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary no-underline"
-                >
-                  <span>Admin Document Registry</span>
-                  <span className="font-mono text-xs text-ink-muted">
-                    /admin/documents
-                  </span>
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/login"
-                  className="flex items-center justify-between rounded-[var(--radius-sm)] px-2.5 py-2 text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary no-underline"
-                >
-                  <span>Authentication Screen</span>
-                  <span className="font-mono text-xs text-ink-muted">/login</span>
-                </Link>
-              </li>
+            <ul className="mt-4 space-y-4">
+              {activities.map((item) => {
+                const Icon = ACTIVITY_ICON[item.category];
+                return (
+                  <li
+                    key={item.id}
+                    className="border-s-2 border-border-hairline ps-3.5"
+                  >
+                    <div className="flex items-center gap-1.5 font-mono text-[0.6875rem] text-ink-muted">
+                      <Icon className="h-3 w-3 text-accent" aria-hidden="true" />
+                      <span>{item.timestamp}</span>
+                      {item.documentCode ? (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="text-accent">{item.documentCode}</span>
+                        </>
+                      ) : null}
+                    </div>
+                    <p className="mt-1 text-sm font-medium text-ink-primary">
+                      {item.title}
+                    </p>
+                    <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
+                      {item.detail}
+                    </p>
+                    {item.actionTo && item.actionLabel ? (
+                      <Link
+                        to={item.actionTo}
+                        className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline no-underline"
+                      >
+                        <span>{item.actionLabel}</span>
+                        <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                      </Link>
+                    ) : null}
+                  </li>
+                );
+              })}
             </ul>
           </Card>
         </aside>

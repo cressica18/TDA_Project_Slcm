@@ -2,10 +2,11 @@ import {
   FileText,
   LayoutDashboard,
   LogIn,
+  LogOut,
   MessageSquareText,
   type LucideIcon,
 } from 'lucide-react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
 import { Badge } from '@/components/ui';
 import { useSession } from '@/context/useSession';
 import { BrandMark } from './BrandMark';
@@ -26,7 +27,14 @@ export function SidebarContent({
   onNavigate,
   showBrand = true,
 }: SidebarContentProps) {
-  const { user } = useSession();
+  const { user, logout } = useSession();
+  const navigate = useNavigate();
+
+  async function handleSignOut() {
+    await logout();
+    onNavigate?.();
+    navigate('/login');
+  }
 
   return (
     <div className="flex h-full flex-col justify-between bg-surface">
@@ -63,7 +71,6 @@ export function SidebarContent({
                       >
                         {({ isActive }) => (
                           <>
-                            {/* Non-color structural active indicator (WCAG 1.4.1) */}
                             {isActive ? (
                               <span
                                 className="absolute inset-y-1.5 start-0.5 w-0.5 rounded-full bg-accent"
@@ -77,7 +84,7 @@ export function SidebarContent({
                               />
                               <span className="truncate">{item.label}</span>
                             </span>
-                            {item.badge && user.role !== 'admin' ? (
+                            {item.badge && user?.role !== 'admin' ? (
                               <Badge variant="neutral" className="text-[0.6875rem]">
                                 {item.badge}
                               </Badge>
@@ -95,34 +102,53 @@ export function SidebarContent({
       </div>
 
       <div className="border-t border-border-hairline p-3.5">
-        <div className="rounded-[var(--radius-sm)] border border-border-hairline bg-surface-subtle/70 p-3">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-ink-primary">
-                {user.name}
-              </p>
-              <p className="truncate font-mono text-[0.6875rem] text-ink-muted">
-                {user.registrationNumber}
-              </p>
+        {user ? (
+          <div className="rounded-[var(--radius-sm)] border border-border-hairline bg-surface-subtle/70 p-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-ink-primary">
+                  {user.name}
+                </p>
+                <p className="truncate font-mono text-[0.6875rem] text-ink-muted">
+                  {user.registrationNumber}
+                </p>
+              </div>
+              <Badge variant={user.role === 'admin' ? 'brass' : 'accent'}>
+                {user.role === 'admin' ? 'Admin' : 'Student'}
+              </Badge>
             </div>
-            <Badge variant={user.role === 'admin' ? 'brass' : 'accent'}>
-              {user.role === 'admin' ? 'Admin' : 'Student'}
-            </Badge>
+            <p className="mt-2 truncate text-xs text-ink-secondary">
+              {user.department}
+            </p>
+            <div className="mt-3 flex items-center justify-between gap-2 border-t border-border-hairline pt-2.5">
+              <NavLink
+                to="/login"
+                onClick={onNavigate}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-secondary hover:text-accent no-underline"
+              >
+                <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Switch account</span>
+              </NavLink>
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-danger cursor-pointer"
+              >
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Sign out</span>
+              </button>
+            </div>
           </div>
-          <p className="mt-2 truncate text-xs text-ink-secondary">
-            {user.department}
-          </p>
-          <div className="mt-3 border-t border-border-hairline pt-2.5">
-            <NavLink
-              to="/login"
-              onClick={onNavigate}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-secondary hover:text-accent no-underline"
-            >
-              <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Authentication screen</span>
-            </NavLink>
-          </div>
-        </div>
+        ) : (
+          <NavLink
+            to="/login"
+            onClick={onNavigate}
+            className="flex items-center justify-center gap-2 rounded-[var(--radius-sm)] border border-border-subtle bg-surface px-3 py-2 text-xs font-medium text-ink-primary hover:bg-surface-subtle no-underline"
+          >
+            <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Sign in to Portal</span>
+          </NavLink>
+        )}
       </div>
     </div>
   );

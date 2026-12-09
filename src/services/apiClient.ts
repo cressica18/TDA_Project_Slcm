@@ -19,11 +19,13 @@ const DEFAULT_API_BASE = import.meta.env.VITE_API_BASE_URL ?? '';
 
 export function createApiClient(baseUrl: string = DEFAULT_API_BASE) {
   async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-    const { body, headers, ...rest } = options;
+    const { body, headers, credentials = 'include', ...rest } = options;
     const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
 
     const response = await fetch(`${baseUrl}${path}`, {
       ...rest,
+      // Required for HttpOnly cookie authentication across API requests.
+      credentials,
       headers: {
         ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
         Accept: 'application/json',
@@ -44,11 +46,16 @@ export function createApiClient(baseUrl: string = DEFAULT_API_BASE) {
       } catch {
         errorDetails = await response.text().catch(() => undefined);
       }
-      throw new ApiError(
-        `Request failed with status ${response.status}`,
-        response.status,
-        errorDetails,
-      );
+
+      const detailMessage =
+        typeof errorDetails === 'object' &&
+        errorDetails !== null &&
+        'message' in errorDetails &&
+        typeof (errorDetails as { message: unknown }).message === 'string'
+          ? (errorDetails as { message: string }).message
+          : `Request failed with status ${response.status}`;
+
+      throw new ApiError(detailMessage, response.status, errorDetails);
     }
 
     if (response.status === 204) {
@@ -71,4 +78,3 @@ export function createApiClient(baseUrl: string = DEFAULT_API_BASE) {
 }
 
 export const apiClient = createApiClient();
-

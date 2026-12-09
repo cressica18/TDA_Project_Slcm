@@ -12,10 +12,22 @@ export interface UserProfile {
   academicYear: string;
   advisorName?: string;
   standing?: string;
+  cgpa?: string;
+  creditsCompleted?: number;
+  creditsRequired?: number;
 }
 
 export interface AuthSession {
-  user: UserProfile;
+  user: UserProfile | null;
   isAuthenticated: boolean;
+  isLoading: boolean;
 }
 
+export interface LoginCredentials {
+  email: string;
+  password: string;
+}
+
+export interface AuthMeResponse {
+  user: UserProfile;
+}
