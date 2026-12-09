@@ -1,5 +1,9 @@
 import { useId, useState } from 'react';
 import { Outlet } from 'react-router-dom';
+import {
+  GlassShatterTransition,
+  LiquidGlassDefs,
+} from '@/components/effects';
 import { MobileNavDrawer } from './MobileNavDrawer';
 import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
@@ -10,6 +14,9 @@ export function AppShell() {
 
   return (
     <div className="flex min-h-[100dvh] bg-canvas text-ink-primary">
+      <LiquidGlassDefs />
+      <GlassShatterTransition />
+
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
@@ -40,11 +47,10 @@ export function AppShell() {
         <footer className="border-t border-border-hairline bg-surface/60 px-4 py-3.5 sm:px-6 lg:px-8">
           <div className="mx-auto flex max-w-[var(--content-max-width)] flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
             <span>Meridian Student Life Cycle Management · Academic Year 2026–27</span>
-            <span className="font-mono">Phase 1 · Design System &amp; Architecture</span>
+            <span className="font-mono">Meridian Academic Registry</span>
           </div>
         </footer>
       </div>
     </div>
   );
 }
-

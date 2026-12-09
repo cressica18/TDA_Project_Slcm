@@ -1,3 +1,4 @@
+import { useState, type CSSProperties, type PointerEvent } from 'react';
 import { GraduationCap, Menu, ShieldCheck } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useSession } from '@/context/useSession';
@@ -16,6 +17,7 @@ export function TopBar({
 }: TopBarProps) {
   const { pathname } = useLocation();
   const { user, switchRole } = useSession();
+  const [glassPos, setGlassPos] = useState({ x: '50%', y: '50%' });
 
   const routeMeta =
     ROUTE_TITLES.find((entry) => pathname.startsWith(entry.prefix)) ?? {
@@ -23,19 +25,41 @@ export function TopBar({
       title: 'Portal',
     };
 
+  function handlePointerMove(event: PointerEvent<HTMLElement>) {
+    if (event.pointerType === 'touch') return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const x = `${Math.round(((event.clientX - rect.left) / rect.width) * 100)}%`;
+    const y = `${Math.round(((event.clientY - rect.top) / rect.height) * 100)}%`;
+    setGlassPos({ x, y });
+  }
+
   return (
     <header
       data-surface="topbar"
-      className="sticky top-0 z-20 flex h-[var(--topbar-height)] shrink-0 items-center justify-between gap-4 border-b border-border-hairline bg-[var(--color-surface-glass)] px-4 backdrop-blur-md sm:px-6 lg:px-8"
+      onPointerMove={handlePointerMove}
+      style={
+        {
+          '--glass-x': glassPos.x,
+          '--glass-y': glassPos.y,
+        } as CSSProperties
+      }
+      className="slcm-liquid-glass sticky top-0 z-20 flex h-[var(--topbar-height)] shrink-0 items-center justify-between gap-4 overflow-hidden border-b border-border-hairline px-4 sm:px-6 lg:px-8"
     >
-      <div className="flex min-w-0 items-center gap-3">
+      {/* Refractive Liquid Glass shimmer layer behind crisp typography */}
+      <div
+        aria-hidden="true"
+        className="slcm-liquid-glass-refraction pointer-events-none absolute inset-0"
+      />
+
+      <div className="relative z-10 flex min-w-0 items-center gap-3">
         <button
           type="button"
           onClick={onOpenDrawer}
           aria-label="Open navigation menu"
           aria-expanded={isDrawerOpen}
           aria-controls={drawerId}
-          className="inline-flex h-9 w-9 items-center justify-center rounded-[var(--radius-sm)] border border-border-subtle bg-surface text-ink-primary hover:bg-surface-subtle lg:hidden cursor-pointer"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-[var(--radius-sm)] border border-border-subtle bg-surface/85 text-ink-primary hover:bg-surface lg:hidden cursor-pointer"
         >
           <Menu className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -53,11 +77,11 @@ export function TopBar({
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-2.5">
+      <div className="relative z-10 flex shrink-0 items-center gap-2.5">
         <div
           role="group"
           aria-label="Preview portal role"
-          className="inline-flex items-center rounded-[var(--radius-sm)] border border-border-hairline bg-surface-subtle p-0.5"
+          className="inline-flex items-center rounded-[var(--radius-sm)] border border-border-hairline bg-surface-subtle/80 p-0.5 backdrop-blur-sm"
         >
           <button
             type="button"
@@ -93,7 +117,7 @@ export function TopBar({
 
         <Link
           to="/login"
-          className="hidden sm:inline-flex h-8 items-center rounded-[var(--radius-sm)] border border-border-subtle bg-surface px-3 text-xs font-medium text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary no-underline"
+          className="hidden sm:inline-flex h-8 items-center rounded-[var(--radius-sm)] border border-border-subtle bg-surface/90 px-3 text-xs font-medium text-ink-secondary hover:bg-surface hover:text-ink-primary no-underline"
         >
           {user ? 'Sign in' : 'Log in'}
         </Link>

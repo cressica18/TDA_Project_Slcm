@@ -7,6 +7,7 @@ import {
   LoginPage,
   NotFoundPage,
 } from '@/pages';
+import { AdminRouteGuard } from './AdminRouteGuard';
 
 export function AppRouter() {
   return (
@@ -18,10 +19,16 @@ export function AppRouter() {
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/chat" element={<ChatPage />} />
         <Route path="/chat/:id" element={<ChatPage />} />
-        <Route path="/admin/documents" element={<AdminDocumentsPage />} />
+        <Route
+          path="/admin/documents"
+          element={
+            <AdminRouteGuard>
+              <AdminDocumentsPage />
+            </AdminRouteGuard>
+          }
+        />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
   );
 }
-

@@ -7,6 +7,11 @@ export {
   CardTitle,
   type CardProps,
 } from './Card';
+export {
+  ModalDialog,
+  type DialogVariant,
+  type ModalDialogProps,
+} from './Dialog';
 export { EmptyState, type EmptyStateProps } from './EmptyState';
 export {
   PasswordField,

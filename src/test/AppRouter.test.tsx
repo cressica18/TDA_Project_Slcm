@@ -123,15 +123,17 @@ describe('Meridian SLCM Phase 2 Student Experience', () => {
     );
   });
 
-  it('keeps the Phase 1 admin document registry scaffold functional', async () => {
+  it('enforces the frontend admin role guard on /admin/documents for non-admin users', async () => {
     renderAtRoute('/admin/documents');
 
     const main = screen.getByRole('main');
     expect(
-      within(main).getByRole('heading', { name: /College Policy Documents/i }),
+      within(main).getByRole('heading', {
+        name: /Administrator access required/i,
+      }),
     ).toBeInTheDocument();
     expect(
-      await within(main).findByText(/Undergraduate Academic Regulations/i),
-    ).toBeInTheDocument();
+      screen.queryByRole('link', { name: /Policy Documents/i }),
+    ).not.toBeInTheDocument();
   });
 });

@@ -46,58 +46,67 @@ export function SidebarContent({
         ) : null}
 
         <nav aria-label="Primary" className="flex flex-col gap-6 px-3 py-5">
-          {PORTAL_NAV_GROUPS.map((group) => (
-            <div key={group.id} className="flex flex-col gap-1.5">
-              <h2 className="px-2.5 font-mono text-[0.6875rem] font-medium uppercase tracking-[0.08em] text-ink-muted">
-                {group.label}
-              </h2>
-              <ul className="flex flex-col gap-1">
-                {group.items.map((item) => {
-                  const Icon = NAV_ICONS[item.id] ?? FileText;
-                  return (
-                    <li key={item.id}>
-                      <NavLink
-                        to={item.to}
-                        onClick={onNavigate}
-                        className={({ isActive }) =>
-                          [
-                            'slcm-nav-link group relative flex items-center justify-between gap-2.5 rounded-[var(--radius-sm)] px-2.5 py-2 text-sm no-underline',
-                            'transition-[background-color,color,border-color] duration-[var(--duration-fast)] ease-[var(--ease-silk)]',
-                            isActive
-                              ? 'bg-accent-soft font-semibold text-accent border border-accent-border/70'
-                              : 'border border-transparent font-medium text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary',
-                          ].join(' ')
-                        }
-                      >
-                        {({ isActive }) => (
-                          <>
-                            {isActive ? (
-                              <span
-                                className="absolute inset-y-1.5 start-0.5 w-0.5 rounded-full bg-accent"
-                                aria-hidden="true"
-                              />
-                            ) : null}
-                            <span className="flex min-w-0 items-center gap-2.5">
-                              <Icon
-                                className="h-4 w-4 shrink-0"
-                                aria-hidden="true"
-                              />
-                              <span className="truncate">{item.label}</span>
-                            </span>
-                            {item.badge && user?.role !== 'admin' ? (
-                              <Badge variant="neutral" className="text-[0.6875rem]">
-                                {item.badge}
-                              </Badge>
-                            ) : null}
-                          </>
-                        )}
-                      </NavLink>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
+          {PORTAL_NAV_GROUPS.map((group) => {
+            const visibleItems = group.items.filter((item) =>
+              user ? item.roles.includes(user.role) : item.roles.includes('student'),
+            );
+            if (visibleItems.length === 0) {
+              return null;
+            }
+
+            return (
+              <div key={group.id} className="flex flex-col gap-1.5">
+                <h2 className="px-2.5 font-mono text-[0.6875rem] font-medium uppercase tracking-[0.08em] text-ink-muted">
+                  {group.label}
+                </h2>
+                <ul className="flex flex-col gap-1">
+                  {visibleItems.map((item) => {
+                    const Icon = NAV_ICONS[item.id] ?? FileText;
+                    return (
+                      <li key={item.id}>
+                        <NavLink
+                          to={item.to}
+                          onClick={onNavigate}
+                          className={({ isActive }) =>
+                            [
+                              'slcm-nav-link group relative flex items-center justify-between gap-2.5 rounded-[var(--radius-sm)] px-2.5 py-2 text-sm no-underline',
+                              'transition-[background-color,color,border-color] duration-[var(--duration-fast)] ease-[var(--ease-silk)]',
+                              isActive
+                                ? 'bg-accent-soft font-semibold text-accent border border-accent-border/70'
+                                : 'border border-transparent font-medium text-ink-secondary hover:bg-surface-subtle hover:text-ink-primary',
+                            ].join(' ')
+                          }
+                        >
+                          {({ isActive }) => (
+                            <>
+                              {isActive ? (
+                                <span
+                                  className="absolute inset-y-1.5 start-0.5 w-0.5 rounded-full bg-accent"
+                                  aria-hidden="true"
+                                />
+                              ) : null}
+                              <span className="flex min-w-0 items-center gap-2.5">
+                                <Icon
+                                  className="h-4 w-4 shrink-0"
+                                  aria-hidden="true"
+                                />
+                                <span className="truncate">{item.label}</span>
+                              </span>
+                              {item.badge ? (
+                                <Badge variant="neutral" className="text-[0.6875rem]">
+                                  {item.badge}
+                                </Badge>
+                              ) : null}
+                            </>
+                          )}
+                        </NavLink>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            );
+          })}
         </nav>
       </div>
 

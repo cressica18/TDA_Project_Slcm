@@ -366,6 +366,14 @@ export function ChatPage() {
           className="lg:col-span-8 xl:col-span-9"
         >
           <Card padding="none" className="flex min-h-[34rem] flex-col justify-between overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-hairline bg-surface-subtle/45 px-4 py-2.5 text-[0.6875rem] text-ink-muted sm:px-6">
+              <span className="font-mono uppercase tracking-[0.08em]">
+                Research Assistant · Evidence-Grounded Mode
+              </span>
+              <span className="font-mono">
+                Citations open in Book Folio or Full Source
+              </span>
+            </div>
             <div className="flex-1 space-y-5 p-4 sm:p-6">
               {!id ? (
                 <div className="space-y-6 py-2">

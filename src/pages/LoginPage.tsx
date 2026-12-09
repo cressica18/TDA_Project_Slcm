@@ -51,8 +51,11 @@ export function LoginPage() {
 
     setIsSubmitting(true);
     try {
-      await login({ email: email.trim(), password });
-      navigate('/dashboard', { replace: true });
+      const authenticatedUser = await login({ email: email.trim(), password });
+      navigate(
+        authenticatedUser.role === 'admin' ? '/admin/documents' : '/dashboard',
+        { replace: true },
+      );
     } catch (error) {
       if (error instanceof ApiError) {
         setSubmitError(error.message);

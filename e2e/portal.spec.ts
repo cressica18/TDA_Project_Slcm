@@ -45,8 +45,20 @@ test.describe('Meridian SLCM Phase 2 Browser Verification', () => {
     ).toBeVisible();
     await expect(main.getByRole('link', { name: /Open source/i })).toHaveCount(2);
 
+    // Verify static source citation target resolves with HTTP 200
     const sourceResp = await page.request.get('/policies/POL-ACD-104.html');
     expect(sourceResp.status()).toBe(200);
+
+    // Test Book Flip Policy Folio reader from citation card
+    await main.getByRole('button', { name: /Read in Folio/i }).first().click();
+    const folioDialog = page.getByRole('dialog', {
+      name: /Examination & Grading Handbook/i,
+    });
+    await expect(folioDialog).toBeVisible();
+    await folioDialog.getByRole('button', { name: /Previous/i }).click();
+    await expect(folioDialog.getByText(/Page 19/i)).toBeVisible();
+    await folioDialog.getByRole('button', { name: /^Close/i }).click();
+    await expect(folioDialog).not.toBeVisible();
 
     const composer = main.getByLabel(/Ask a college policy question/i);
     await composer.fill('simulate error');
@@ -87,5 +99,79 @@ test.describe('Meridian SLCM Phase 2 Browser Verification', () => {
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
     );
     expect(overflowChat).toBe(false);
+  });
+
+  test('admin document management supports role guard, upload, live polling, retry, and retire', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        consoleErrors.push(`${msg.text()} (${msg.location().url})`);
+      }
+    });
+
+    // Student cannot access /admin/documents directly without role guard block
+    await page.goto('/admin/documents');
+    const main = page.getByRole('main');
+    await expect(
+      main.getByRole('heading', { name: /Administrator access required/i }),
+    ).toBeVisible();
+
+    // Switch to Admin role via TopBar preview toggle
+    await page.getByRole('button', { name: /^Admin$/i }).click();
+    await expect(
+      main.getByRole('heading', { name: /College Policy Documents/i }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: /Policy Documents/i }).first(),
+    ).toBeVisible();
+
+    // Open Upload modal and upload a TXT document
+    await main.getByRole('button', { name: /Upload Document/i }).click();
+    const uploadDialog = page.getByRole('dialog', {
+      name: /Upload Policy Document/i,
+    });
+    await expect(uploadDialog).toBeVisible();
+
+    await uploadDialog.locator('#admin-doc-file-input').setInputFiles({
+      name: 'placement-guidelines-2027.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('Meridian Campus Placement Policy 2027'),
+    });
+    await uploadDialog
+      .getByLabel(/Document title/i)
+      .fill('Campus Placement Guidelines 2027');
+    await uploadDialog
+      .getByRole('button', { name: /Upload & Queue Ingestion/i })
+      .click();
+
+    await expect(
+      main.getByText(/Campus Placement Guidelines 2027/i).first(),
+    ).toBeVisible();
+
+    // Wait for 2-second polling to transition uploaded doc to Ready
+    await expect(
+      main.getByText(/finished indexing and is now Ready/i),
+    ).toBeVisible({ timeout: 7000 });
+
+    // Retry failed scholarship doc
+    await main.getByRole('button', { name: /^Retry$/i }).click();
+    await expect(
+      main.getByText(/Re-queued "Merit-cum-Means Scholarship/i),
+    ).toBeVisible();
+
+    // Retire an active doc via confirmation dialog
+    await main.getByRole('button', { name: /^Retire$/i }).first().click();
+    const retireDialog = page.getByRole('dialog', {
+      name: /Retire Policy Document\?/i,
+    });
+    await expect(retireDialog).toBeVisible();
+    await retireDialog.getByRole('button', { name: /Retire Document/i }).click();
+    await expect(
+      main.getByText(/has been retired from active policy retrieval/i),
+    ).toBeVisible();
+
+    expect(consoleErrors).toEqual([]);
   });
 });

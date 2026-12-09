@@ -16,10 +16,10 @@ export function ChatMessageItem({ message }: { message: ChatMessage }) {
   return (
     <article
       className={[
-        'slcm-message-enter rounded-[var(--radius-md)] border p-4 sm:p-5',
+        'slcm-message-enter rounded-[var(--radius-md)] border p-4 sm:p-5 transition-[border-color,box-shadow] duration-[var(--duration-fast)]',
         isUser
-          ? 'ms-auto max-w-[44rem] border-accent-border/50 bg-accent-soft/45'
-          : 'border-border-hairline bg-surface shadow-[var(--shadow-xs)]',
+          ? 'ms-auto max-w-[44rem] border-accent-border/55 bg-accent-soft/45'
+          : 'border-border-hairline border-s-2 border-s-accent/70 bg-surface shadow-[var(--shadow-xs)] hover:shadow-[var(--shadow-sm)]',
       ].join(' ')}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">

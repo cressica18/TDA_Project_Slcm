@@ -104,7 +104,18 @@ export const authService = {
   },
 
   /**
-   * Preview-only helper to inspect Student vs Admin shell states in Phase 1/2.
+   * Synchronous read of in-memory mock session for initial render parity (only used when remote API is disabled).
+   */
+  getCachedMockUser(): UserProfile | null {
+    return USE_REMOTE_API ? null : mockAuthenticatedUser;
+  },
+
+  isRemoteMode(): boolean {
+    return USE_REMOTE_API;
+  },
+
+  /**
+   * Preview-only helper to inspect Student vs Admin shell states in Phase 1/2/3.
    */
   setMockRolePreview(role: UserRole): UserProfile {
     mockAuthenticatedUser =

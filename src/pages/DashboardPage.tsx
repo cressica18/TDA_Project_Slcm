@@ -139,6 +139,7 @@ export function DashboardPage() {
       <PageHeader
         eyebrow={`${displayUser?.academicYear ?? '2026–27'} · ${displayUser?.registrationNumber ?? 'REG-DEMO'}`}
         title={`${getGreetingByHour()}, ${firstName}`}
+        interactiveTitle
         description="Review your academic profile, resume policy inquiries with verified institutional citations, or launch a new policy conversation."
         actions={
           <>
@@ -239,7 +240,26 @@ export function DashboardPage() {
                   ? `CGPA ${displayUser.cgpa} · ${displayUser.creditsCompleted ?? 0}/${displayUser.creditsRequired ?? 160} cr`
                   : displayUser?.registrationNumber ?? '—'}
               </dd>
-              <dd className="mt-1 text-xs text-ink-secondary">
+              {displayUser?.creditsRequired ? (
+                <dd className="mt-2" aria-hidden="true">
+                  <div className="h-1 w-full max-w-[11rem] overflow-hidden rounded-full bg-surface-sunken">
+                    <div
+                      className="h-full rounded-full bg-accent transition-[width] duration-300"
+                      style={{
+                        width: `${Math.min(
+                          100,
+                          Math.round(
+                            ((displayUser.creditsCompleted ?? 0) /
+                              displayUser.creditsRequired) *
+                              100,
+                          ),
+                        )}%`,
+                      }}
+                    />
+                  </div>
+                </dd>
+              ) : null}
+              <dd className="mt-1.5 text-xs text-ink-secondary">
                 Advisor: {displayUser?.advisorName ?? 'Office of Academic Affairs'}
               </dd>
             </div>

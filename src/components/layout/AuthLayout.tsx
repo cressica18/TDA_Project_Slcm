@@ -1,14 +1,39 @@
-import type { ReactNode } from 'react';
+import { useRef, type PointerEvent, type ReactNode } from 'react';
+import { SilkCanvas } from '@/components/effects';
 import { BrandMark } from './BrandMark';
 
 export function AuthLayout({ children }: { children: ReactNode }) {
+  const pointerRef = useRef({ x: 0.5, y: 0.5, active: false });
+
+  function handlePointerMove(event: PointerEvent<HTMLElement>) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    pointerRef.current = {
+      x: (event.clientX - rect.left) / rect.width,
+      y: (event.clientY - rect.top) / rect.height,
+      active: true,
+    };
+  }
+
+  function handlePointerLeave() {
+    pointerRef.current = { ...pointerRef.current, active: false };
+  }
+
   return (
     <div className="grid min-h-[100dvh] bg-canvas text-ink-primary lg:grid-cols-12">
-      {/* Left editorial institution panel */}
-      <aside className="relative hidden flex-col justify-between border-e border-border-hairline bg-surface-subtle p-10 lg:col-span-5 lg:flex xl:p-14">
-        <BrandMark to="/dashboard" subtitle="Institutional Policy & Student Records" />
+      {/* Left editorial institution panel with interactive Silk wave canvas */}
+      <aside
+        onPointerMove={handlePointerMove}
+        onPointerLeave={handlePointerLeave}
+        className="relative hidden flex-col justify-between overflow-hidden border-e border-border-hairline bg-surface-subtle p-10 lg:col-span-5 lg:flex xl:p-14"
+      >
+        <SilkCanvas pointerRef={pointerRef} />
 
-        <div className="max-w-md space-y-6">
+        <div className="relative z-10">
+          <BrandMark to="/dashboard" subtitle="Institutional Policy & Student Records" />
+        </div>
+
+        <div className="relative z-10 max-w-md space-y-6">
           <p className="font-mono text-xs font-medium uppercase tracking-[0.1em] text-accent">
             Academic Governance Portal
           </p>
@@ -40,7 +65,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
           </dl>
         </div>
 
-        <p className="text-xs text-ink-muted">
+        <p className="relative z-10 text-xs text-ink-muted">
           Office of Academic Affairs · Meridian Institute
         </p>
       </aside>
@@ -57,4 +82,3 @@ export function AuthLayout({ children }: { children: ReactNode }) {
     </div>
   );
 }
-

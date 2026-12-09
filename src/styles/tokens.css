@@ -11,7 +11,9 @@
   --color-surface: #ffffff;
   --color-surface-subtle: #f4f2ec;
   --color-surface-sunken: #ebe8e0;
-  --color-surface-glass: rgba(255, 255, 255, 0.84);
+  --color-surface-glass: rgba(250, 249, 246, 0.72);
+  --color-glass-specular: rgba(255, 255, 255, 0.78);
+  --color-glass-edge: rgba(22, 78, 71, 0.14);
 
   /* Ink */
   --color-ink-primary: #14181f;

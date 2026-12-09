@@ -15,10 +15,17 @@ export type {
   SendMessageResponse,
   SourceCitation,
 } from './chat';
-export type {
-  DocumentCategory,
-  DocumentStatus,
-  PolicyDocument,
+export {
+  DOCUMENT_CATEGORY_LABELS,
+  DOCUMENT_VISIBILITY_LABELS,
+  type DocumentCategory,
+  type DocumentUploadMetadata,
+  type DocumentUploadResponse,
+  type DocumentVisibility,
+  type IngestionJob,
+  type IngestionStatus,
+  type PolicyDocument,
+  type SupportedFileExtension,
 } from './document';
 export type { NavItem } from './navigation';
 export type {

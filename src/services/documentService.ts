@@ -1,0 +1,461 @@
+import { MOCK_POLICY_DOCUMENTS } from '@/mock';
+import type {
+  DocumentCategory,
+  DocumentUploadMetadata,
+  DocumentUploadResponse,
+  IngestionJob,
+  PolicyDocument,
+  SupportedFileExtension,
+} from '@/types';
+import { ApiError, apiClient } from './apiClient';
+
+const USE_REMOTE_API = Boolean(import.meta.env.VITE_API_BASE_URL);
+
+export const MAX_UPLOAD_SIZE_BYTES = 25 * 1024 * 1024; // 25 MB
+
+const ALLOWED_EXTENSIONS = new Set<SupportedFileExtension>(['pdf', 'docx', 'txt']);
+const ALLOWED_MIME_TYPES = new Set([
+  'application/pdf',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'text/plain',
+]);
+
+export function extractFileExtension(fileName: string): SupportedFileExtension | null {
+  const ext = fileName.split('.').pop()?.toLowerCase();
+  if (ext === 'pdf' || ext === 'docx' || ext === 'txt') {
+    return ext;
+  }
+  return null;
+}
+
+export function validatePolicyFile(file: File): {
+  valid: boolean;
+  extension?: SupportedFileExtension;
+  error?: string;
+} {
+  const ext = extractFileExtension(file.name);
+  const mimeAllowed = !file.type || ALLOWED_MIME_TYPES.has(file.type);
+
+  if (!ext || !ALLOWED_EXTENSIONS.has(ext) || !mimeAllowed) {
+    return {
+      valid: false,
+      error: 'Unsupported file format (415). Only PDF, DOCX, and TXT files are accepted.',
+    };
+  }
+
+  if (file.size === 0) {
+    return {
+      valid: false,
+      error: 'Selected file is empty. Choose a valid policy document.',
+    };
+  }
+
+  if (file.size > MAX_UPLOAD_SIZE_BYTES) {
+    return {
+      valid: false,
+      error: 'File exceeds the 25 MB limit (413 Payload Too Large).',
+    };
+  }
+
+  return { valid: true, extension: ext };
+}
+
+export function mapDocumentServiceError(error: unknown): string {
+  if (error instanceof ApiError) {
+    switch (error.status) {
+      case 401:
+        return 'Your session has expired (401). Please sign in again to manage documents.';
+      case 403:
+        return 'Administrator privileges are required for this action (403 Forbidden).';
+      case 409:
+        return 'A policy document with this title or version already exists (409 Conflict).';
+      case 413:
+        return 'Uploaded file exceeds the server size limit (413 Payload Too Large).';
+      case 415:
+        return 'Unsupported media type (415). Upload a PDF, DOCX, or TXT file.';
+      default:
+        return error.message || `Document operation failed (${error.status}).`;
+    }
+  }
+
+  if (error instanceof TypeError) {
+    return 'Network error while reaching the document service. Check connectivity and try again.';
+  }
+
+  if (error instanceof Error) {
+    return error.message;
+  }
+
+  return 'An unexpected error occurred while processing the document request.';
+}
+
+// ============================================================================
+// Mock Store & Simulator (decoupled from remote fetch API calls)
+// ============================================================================
+
+interface MockJobState {
+  job: IngestionJob;
+  pollTicks: number;
+  shouldFail: boolean;
+}
+
+let mockDocuments: PolicyDocument[] = MOCK_POLICY_DOCUMENTS.map((doc) => ({
+  ...doc,
+}));
+
+const mockJobs = new Map<string, MockJobState>([
+  [
+    'job-circ-019',
+    {
+      job: {
+        id: 'job-circ-019',
+        documentId: 'doc-circ-2026',
+        status: 'processing',
+        progressPercent: 65,
+        stepLabel: 'Embedding policy sections',
+        chunkCount: 12,
+        updatedAt: new Date().toISOString(),
+      },
+      pollTicks: 1,
+      shouldFail: false,
+    },
+  ],
+]);
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function categoryCodePrefix(category: DocumentCategory): string {
+  switch (category) {
+    case 'admissions':
+      return 'POL-ADM';
+    case 'academics':
+      return 'POL-ACD';
+    case 'exams':
+      return 'POL-EXM';
+    case 'fees':
+      return 'POL-FEE';
+    case 'scholarships':
+      return 'POL-FIN';
+    case 'placements':
+      return 'POL-PLC';
+    case 'general':
+      return 'POL-GEN';
+  }
+}
+
+function delay(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException('Aborted', 'AbortError'));
+      return;
+    }
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(timer);
+        reject(new DOMException('Aborted', 'AbortError'));
+      },
+      { once: true },
+    );
+  });
+}
+
+// ============================================================================
+// Service Boundary (switches cleanly on VITE_API_BASE_URL)
+// ============================================================================
+
+export const documentService = {
+  async listDocuments(signal?: AbortSignal): Promise<PolicyDocument[]> {
+    if (USE_REMOTE_API) {
+      return apiClient.get<PolicyDocument[]>('/api/v1/documents', { signal });
+    }
+    return mockDocuments.map((doc) => ({ ...doc }));
+  },
+
+  async uploadDocument(
+    file: File,
+    metadata: DocumentUploadMetadata,
+    onProgress?: (percent: number) => void,
+    signal?: AbortSignal,
+  ): Promise<DocumentUploadResponse> {
+    const fileValidation = validatePolicyFile(file);
+    if (!fileValidation.valid || !fileValidation.extension) {
+      throw new ApiError(
+        fileValidation.error ?? 'Unsupported file format.',
+        file.size > MAX_UPLOAD_SIZE_BYTES ? 413 : 415,
+      );
+    }
+
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('metadata', JSON.stringify(metadata));
+
+    if (USE_REMOTE_API) {
+      onProgress?.(40);
+      const response = await apiClient.post<DocumentUploadResponse>(
+        '/api/v1/documents',
+        formData,
+        { signal },
+      );
+      onProgress?.(100);
+      return response;
+    }
+
+    onProgress?.(20);
+    await delay(140, signal);
+
+    const lowerName = file.name.toLowerCase();
+    const lowerTitle = metadata.title.toLowerCase();
+
+    if (lowerName.includes('unauthorized') || lowerTitle.includes('401')) {
+      throw new ApiError('Unauthorized session.', 401);
+    }
+    if (lowerName.includes('forbidden') || lowerTitle.includes('403')) {
+      throw new ApiError('Forbidden.', 403);
+    }
+    if (lowerName.includes('conflict') || lowerTitle.includes('409')) {
+      throw new ApiError('Duplicate policy version conflict.', 409);
+    }
+    if (lowerName.includes('toolarge') || lowerTitle.includes('413')) {
+      throw new ApiError('Payload too large.', 413);
+    }
+    if (lowerName.includes('network-error') || lowerTitle.includes('network-error')) {
+      throw new TypeError('Failed to fetch');
+    }
+
+    const duplicateActive = mockDocuments.some(
+      (doc) =>
+        !doc.isRetired &&
+        doc.title.trim().toLowerCase() === metadata.title.trim().toLowerCase(),
+    );
+    if (duplicateActive) {
+      throw new ApiError(
+        'An active policy document with this title already exists.',
+        409,
+      );
+    }
+
+    onProgress?.(65);
+    await delay(160, signal);
+    onProgress?.(100);
+
+    const now = new Date();
+    const id = `doc-${now.getTime()}`;
+    const jobId = `job-${now.getTime()}`;
+    const codeNumber = String(100 + mockDocuments.length + 1);
+    const shouldFail = lowerName.includes('fail') || lowerTitle.includes('fail');
+
+    const newDocument: PolicyDocument = {
+      id,
+      code: `${categoryCodePrefix(metadata.category)}-${codeNumber}`,
+      title: metadata.title.trim(),
+      category: metadata.category,
+      department: metadata.department.trim(),
+      academicYear: metadata.academicYear.trim(),
+      effectiveDate: metadata.effectiveDate,
+      expiryDate: metadata.expiryDate?.trim() || undefined,
+      visibility: metadata.visibility,
+      sourceUrl:
+        metadata.sourceUrl?.trim() || '/policies/POL-ACD-104.html',
+      version: 'v1.0',
+      fileName: file.name,
+      fileType: fileValidation.extension,
+      fileSizeLabel: formatFileSize(file.size),
+      uploadedAt: now.toISOString().slice(0, 10),
+      uploadedBy: 'Prof. Nandini Deshmukh',
+      status: 'queued',
+      jobId,
+      chunkCount: 0,
+      isRetired: false,
+    };
+
+    const job: IngestionJob = {
+      id: jobId,
+      documentId: id,
+      status: 'queued',
+      progressPercent: 10,
+      stepLabel: 'Queued for text extraction',
+      updatedAt: now.toISOString(),
+    };
+
+    mockDocuments = [newDocument, ...mockDocuments];
+    mockJobs.set(jobId, { job, pollTicks: 0, shouldFail });
+
+    return {
+      document: { ...newDocument },
+      job: { ...job },
+    };
+  },
+
+  async getJobStatus(jobId: string, signal?: AbortSignal): Promise<IngestionJob> {
+    if (USE_REMOTE_API) {
+      return apiClient.get<IngestionJob>(
+        `/api/v1/jobs/${encodeURIComponent(jobId)}`,
+        { signal },
+      );
+    }
+
+    await delay(80, signal);
+    const entry = mockJobs.get(jobId);
+    if (!entry) {
+      throw new ApiError('Ingestion job not found', 404);
+    }
+
+    entry.pollTicks += 1;
+    const nowIso = new Date().toISOString();
+
+    if (entry.pollTicks === 1 && entry.job.status === 'queued') {
+      entry.job = {
+        ...entry.job,
+        status: 'processing',
+        progressPercent: 55,
+        stepLabel: 'Chunking & generating embeddings',
+        updatedAt: nowIso,
+      };
+    } else if (entry.job.status === 'processing' || entry.pollTicks >= 2) {
+      if (entry.shouldFail) {
+        entry.job = {
+          ...entry.job,
+          status: 'failed',
+          progressPercent: 100,
+          stepLabel: 'Ingestion failed',
+          errorMessage:
+            'Parser failed while extracting tabular schedules. You may retry this job.',
+          updatedAt: nowIso,
+        };
+      } else {
+        const chunkCount = entry.job.chunkCount ?? 44;
+        entry.job = {
+          ...entry.job,
+          status: 'ready',
+          progressPercent: 100,
+          stepLabel: 'Indexed and active in corpus',
+          chunkCount,
+          updatedAt: nowIso,
+        };
+      }
+    }
+
+    mockDocuments = mockDocuments.map((doc) => {
+      if (doc.id !== entry.job.documentId) return doc;
+      return {
+        ...doc,
+        status: entry.job.status,
+        chunkCount: entry.job.chunkCount ?? doc.chunkCount,
+        errorNote: entry.job.errorMessage,
+      };
+    });
+
+    return { ...entry.job };
+  },
+
+  async retryDocument(
+    documentId: string,
+    signal?: AbortSignal,
+  ): Promise<DocumentUploadResponse> {
+    if (USE_REMOTE_API) {
+      return apiClient.post<DocumentUploadResponse>(
+        `/api/v1/documents/${encodeURIComponent(documentId)}/retry`,
+        undefined,
+        { signal },
+      );
+    }
+
+    await delay(180, signal);
+    const target = mockDocuments.find((doc) => doc.id === documentId);
+    if (!target) {
+      throw new ApiError('Document not found', 404);
+    }
+    if (target.isRetired) {
+      throw new ApiError('Retired documents cannot be reprocessed.', 409);
+    }
+
+    const now = new Date();
+    const jobId = `job-retry-${now.getTime()}`;
+
+    const updatedDoc: PolicyDocument = {
+      ...target,
+      status: 'queued',
+      jobId,
+      errorNote: undefined,
+      uploadedAt: now.toISOString().slice(0, 10),
+    };
+
+    const job: IngestionJob = {
+      id: jobId,
+      documentId: target.id,
+      status: 'queued',
+      progressPercent: 15,
+      stepLabel: 'Re-queued for OCR & chunking',
+      chunkCount: 64,
+      updatedAt: now.toISOString(),
+    };
+
+    mockDocuments = mockDocuments.map((doc) =>
+      doc.id === documentId ? updatedDoc : doc,
+    );
+    mockJobs.set(jobId, { job, pollTicks: 0, shouldFail: false });
+
+    return {
+      document: { ...updatedDoc },
+      job: { ...job },
+    };
+  },
+
+  async retireDocument(
+    documentId: string,
+    signal?: AbortSignal,
+  ): Promise<PolicyDocument> {
+    if (USE_REMOTE_API) {
+      return apiClient.delete<PolicyDocument>(
+        `/api/v1/documents/${encodeURIComponent(documentId)}`,
+        { signal },
+      );
+    }
+
+    await delay(180, signal);
+    const target = mockDocuments.find((doc) => doc.id === documentId);
+    if (!target) {
+      throw new ApiError('Document not found', 404);
+    }
+    if (target.isRetired) {
+      throw new ApiError('Document is already retired.', 409);
+    }
+
+    const retiredDoc: PolicyDocument = {
+      ...target,
+      isRetired: true,
+      retiredAt: new Date().toISOString().slice(0, 10),
+      retiredBy: 'Prof. Nandini Deshmukh',
+    };
+
+    mockDocuments = mockDocuments.map((doc) =>
+      doc.id === documentId ? retiredDoc : doc,
+    );
+
+    return { ...retiredDoc };
+  },
+
+  resetMockStore(): void {
+    mockDocuments = MOCK_POLICY_DOCUMENTS.map((doc) => ({ ...doc }));
+    mockJobs.clear();
+    mockJobs.set('job-circ-019', {
+      job: {
+        id: 'job-circ-019',
+        documentId: 'doc-circ-2026',
+        status: 'processing',
+        progressPercent: 65,
+        stepLabel: 'Embedding policy sections',
+        chunkCount: 12,
+        updatedAt: new Date().toISOString(),
+      },
+      pollTicks: 1,
+      shouldFail: false,
+    });
+  },
+};

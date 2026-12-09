@@ -14,6 +14,7 @@ export interface DataTableProps<T> {
   rows: T[];
   columns: TableColumn<T>[];
   getRowKey: (row: T) => string;
+  getRowClassName?: (row: T) => string;
   emptyMessage?: string;
 }
 
@@ -23,6 +24,7 @@ export function DataTable<T>({
   rows,
   columns,
   getRowKey,
+  getRowClassName,
   emptyMessage = 'No records available.',
 }: DataTableProps<T>) {
   const captionId = useId();
@@ -70,7 +72,10 @@ export function DataTable<T>({
             </tr>
           ) : (
             rows.map((row) => (
-              <tr key={getRowKey(row)}>
+              <tr
+                key={getRowKey(row)}
+                className={getRowClassName ? getRowClassName(row) : undefined}
+              >
                 {columns.map((column) =>
                   column.isRowHeader ? (
                     <th

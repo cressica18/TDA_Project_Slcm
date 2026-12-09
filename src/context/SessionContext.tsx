@@ -5,14 +5,17 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { MOCK_STUDENT_USER } from '@/mock';
 import { authService } from '@/services';
 import type { LoginCredentials, UserProfile, UserRole } from '@/types';
 import { SessionContext, type SessionContextValue } from './useSession';
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<UserProfile | null>(MOCK_STUDENT_USER);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [user, setUser] = useState<UserProfile | null>(() =>
+    authService.getCachedMockUser(),
+  );
+  const [isLoading, setIsLoading] = useState<boolean>(() =>
+    authService.isRemoteMode(),
+  );
 
   const refreshSession = useCallback(async () => {
     setIsLoading(true);
@@ -25,6 +28,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (!authService.isRemoteMode()) {
+      return;
+    }
+
     const controller = new AbortController();
     authService
       .getCurrentUser(controller.signal)
@@ -33,7 +40,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           setUser(currentUser);
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setIsLoading(false);
+        }
+      });
 
     return () => controller.abort();
   }, []);
