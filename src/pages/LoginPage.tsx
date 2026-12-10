@@ -15,7 +15,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const { login } = useSession();
 
-  const [email, setEmail] = useState('aarav.kulkarni@meridian.edu');
+  const [email, setEmail] = useState('aarav.kulkarni@example.edu');
   const [password, setPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -30,7 +30,7 @@ export function LoginPage() {
 
     if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
       nextErrors.email =
-        'Enter a valid institutional email (e.g., name@meridian.edu).';
+        'Enter a valid institutional email (e.g., student@example.edu).';
     }
     if (!password || password.length < 8) {
       nextErrors.password = 'Password must be at least 8 characters long.';
@@ -69,8 +69,8 @@ export function LoginPage() {
   }
 
   function fillSampleAccount() {
-    setEmail('aarav.kulkarni@meridian.edu');
-    setPassword('meridian2026');
+    setEmail('aarav.kulkarni@example.edu');
+    setPassword('samplepass2026');
     setFieldErrors({});
     setSubmitError(null);
   }
@@ -80,14 +80,14 @@ export function LoginPage() {
       <div className="space-y-6">
         <div>
           <p className="font-mono text-xs font-medium uppercase tracking-[0.09em] text-accent">
-            Meridian Portal
+            MIT Manipal · SLCM Portal
           </p>
           <h2 className="mt-2 font-serif text-3xl font-medium tracking-[-0.02em] text-ink-primary">
             Sign in to your account
           </h2>
           <p className="mt-2 text-sm text-ink-secondary">
-            Access your academic profile, semester standing, and college policy
-            advisory.
+            Access the Student Life Cycle Management (SLCM) Portal for Manipal
+            Institute of Technology.
           </p>
         </div>
 
@@ -111,7 +111,7 @@ export function LoginPage() {
               name="email"
               type="email"
               label="Institutional email"
-              hint="Format: name@meridian.edu"
+              hint="Format: student@example.edu"
               autoComplete="username"
               spellCheck={false}
               enterKeyHint="next"
@@ -125,7 +125,7 @@ export function LoginPage() {
                   setFieldErrors((prev) => ({ ...prev, email: undefined }));
                 }
               }}
-              errorMessage="Enter an email address in the format name@meridian.edu."
+              errorMessage="Enter an email address in the format student@example.edu."
             />
 
             <PasswordField
@@ -170,7 +170,7 @@ export function LoginPage() {
         </Card>
 
         <div className="flex items-center justify-between text-xs text-ink-muted">
-          <span>Use your @meridian.edu credentials</span>
+          <span>Sign in with your portal credentials</span>
           <button
             type="button"
             disabled={isSubmitting}

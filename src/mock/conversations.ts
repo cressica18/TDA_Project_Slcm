@@ -10,6 +10,7 @@ export const CITATION_LIBRARY: Record<string, SourceCitation> = {
     documentId: 'doc-reg-2026',
     documentCode: 'POL-ACD-104',
     documentTitle: 'Undergraduate Academic Regulations 2026–27',
+    documentVersion: 'v4.2',
     sectionRef: 'Section 6.3 — Attendance Condonation',
     pageNumber: 14,
     excerpt:
@@ -22,6 +23,7 @@ export const CITATION_LIBRARY: Record<string, SourceCitation> = {
     documentId: 'doc-reg-2026',
     documentCode: 'POL-ACD-104',
     documentTitle: 'Undergraduate Academic Regulations 2026–27',
+    documentVersion: 'v4.2',
     sectionRef: 'Section 9.1 — Credit Overload & Standing',
     pageNumber: 22,
     excerpt:
@@ -34,6 +36,7 @@ export const CITATION_LIBRARY: Record<string, SourceCitation> = {
     documentId: 'doc-exam-2025',
     documentCode: 'POL-EXM-201',
     documentTitle: 'Examination & Grading Handbook',
+    documentVersion: 'v3.0',
     sectionRef: 'Clause 11.2 — Make-Up Registration',
     pageNumber: 28,
     excerpt:
@@ -47,6 +50,7 @@ export const CITATION_LIBRARY: Record<string, SourceCitation> = {
     documentId: 'doc-circ-2026',
     documentCode: 'CIR-EXM-019',
     documentTitle: 'Autumn 2026 Examination Addendum',
+    documentVersion: 'v1.1',
     sectionRef: 'Item 4 — Extended Window',
     pageNumber: 2,
     excerpt:
@@ -60,6 +64,7 @@ export const CITATION_LIBRARY: Record<string, SourceCitation> = {
     documentId: 'doc-aid-2026',
     documentCode: 'POL-FIN-088',
     documentTitle: 'Merit-cum-Means Scholarship & Fee Remission Charter',
+    documentVersion: 'v2.3',
     sectionRef: 'Section 4.1 — Renewal Criteria',
     pageNumber: 7,
     excerpt:
@@ -72,6 +77,7 @@ export const CITATION_LIBRARY: Record<string, SourceCitation> = {
     documentId: 'doc-hst-2026',
     documentCode: 'POL-HST-302',
     documentTitle: 'Hostel Residency & Vacation Retention Policy',
+    documentVersion: 'v1.8',
     sectionRef: 'Section 5.2 — Vacation Hostel Retention',
     pageNumber: 11,
     excerpt:

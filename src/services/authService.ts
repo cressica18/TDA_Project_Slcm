@@ -5,7 +5,7 @@ import type {
   UserProfile,
   UserRole,
 } from '@/types';
-import { ApiError, apiClient } from './apiClient';
+import { ApiError, apiClient, setCsrfToken } from './apiClient';
 
 const USE_REMOTE_API = Boolean(import.meta.env.VITE_API_BASE_URL);
 
@@ -38,6 +38,9 @@ export const authService = {
         const res = await apiClient.get<AuthMeResponse>('/api/v1/auth/me', {
           signal,
         });
+        if (res.csrfToken) {
+          setCsrfToken(res.csrfToken);
+        }
         return res.user;
       } catch (error) {
         if (error instanceof ApiError && error.status === 401) {
@@ -60,6 +63,9 @@ export const authService = {
         credentials,
         { signal },
       );
+      if (res.csrfToken) {
+        setCsrfToken(res.csrfToken);
+      }
       return res.user;
     }
 

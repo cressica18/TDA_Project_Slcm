@@ -14,6 +14,7 @@ import {
 } from '@/components/ui';
 import {
   mapDocumentServiceError,
+  validateDocumentExtractionLimits,
   validatePolicyFile,
 } from '@/services';
 import {
@@ -114,13 +115,19 @@ export function DocumentUploadModal({
     onClose();
   }
 
-  function acceptFile(file: File | undefined) {
+  async function acceptFile(file: File | undefined) {
     setSubmitError(null);
     if (!file) return;
     const validation = validatePolicyFile(file);
     if (!validation.valid) {
       setSelectedFile(null);
       setFileError(validation.error ?? 'Invalid file selected.');
+      return;
+    }
+    const limitValidation = await validateDocumentExtractionLimits(file);
+    if (!limitValidation.valid) {
+      setSelectedFile(null);
+      setFileError(limitValidation.error ?? 'Document exceeds extraction limits.');
       return;
     }
     setFileError(null);
@@ -135,7 +142,7 @@ export function DocumentUploadModal({
     event.preventDefault();
     setIsDragging(false);
     const droppedFile = event.dataTransfer.files?.[0];
-    acceptFile(droppedFile);
+    void acceptFile(droppedFile);
   }
 
   function validateForm(): boolean {
@@ -224,7 +231,7 @@ export function DocumentUploadModal({
       variant="drawer-right"
       preventClose={isUploading}
       title="Upload Policy Document"
-      description="Ingest an approved PDF, DOCX, or TXT ordinance into the Meridian retrieval corpus via multipart upload."
+      description="Ingest an approved PDF, DOCX, or TXT ordinance into the MIT Manipal SLCM retrieval corpus via multipart upload."
     >
       <form onSubmit={handleSubmit} className="space-y-5" noValidate>
         {submitError ? (
@@ -271,7 +278,7 @@ export function DocumentUploadModal({
               className="visually-hidden"
               disabled={isUploading}
               onChange={(e) => {
-                acceptFile(e.target.files?.[0]);
+                void acceptFile(e.target.files?.[0]);
                 e.target.value = '';
               }}
             />
@@ -325,7 +332,7 @@ export function DocumentUploadModal({
                   or drag and drop here
                 </div>
                 <p className="font-mono text-[0.6875rem] text-ink-muted">
-                  PDF, DOCX, or TXT · Max 25 MB
+                  PDF, DOCX, or TXT · Max 10 MB · Up to 100 pages / 1M chars
                 </p>
               </div>
             )}
@@ -461,7 +468,7 @@ export function DocumentUploadModal({
               setFieldErrors((prev) => ({ ...prev, sourceUrl: undefined }));
             }
           }}
-          placeholder="https://meridian.edu/policies/ordinance-2027.pdf"
+          placeholder="https://example.edu/policies/ordinance-2027.pdf"
         />
 
         {/* Upload Progress */}

@@ -7,7 +7,7 @@ export interface BrandMarkProps {
 
 export function BrandMark({
   to = '/dashboard',
-  subtitle = 'Academic Lifecycle',
+  subtitle = 'Manipal Institute of Technology',
 }: BrandMarkProps) {
   return (
     <Link
@@ -35,7 +35,7 @@ export function BrandMark({
       <span className="flex flex-col leading-tight">
         <span className="flex items-baseline gap-1.5">
           <span className="font-serif text-lg font-semibold tracking-[-0.015em] text-ink-primary">
-            Meridian
+            MIT Manipal
           </span>
           <span className="font-mono text-[0.6875rem] font-medium uppercase tracking-[0.08em] text-accent">
             SLCM
@@ -46,4 +46,3 @@ export function BrandMark({
     </Link>
   );
 }
-

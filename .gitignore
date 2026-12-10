@@ -7,12 +7,24 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+# Dependencies & build output
 node_modules
 dist
 dist-ssr
+
+# Environment files
+.env
+.env.*
+!.env.example
 *.local
 
-# Editor directories and files
+# Test artifacts
+test-results
+playwright-report
+blob-report
+playwright/.cache
+
+# Editor & OS files
 .vscode/*
 !.vscode/extensions.json
 .idea

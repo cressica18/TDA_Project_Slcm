@@ -43,7 +43,7 @@ describe('LoginPage interactions', () => {
 
     // Invalid credential error state
     await user.clear(emailInput);
-    await user.type(emailInput, 'aarav.kulkarni@meridian.edu');
+    await user.type(emailInput, 'aarav.kulkarni@example.edu');
     await user.type(passwordInput, 'wrongpass');
     await user.click(screen.getByRole('button', { name: /^Sign in$/i }));
 

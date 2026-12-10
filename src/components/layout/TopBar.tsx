@@ -2,6 +2,7 @@ import { useState, type CSSProperties, type PointerEvent } from 'react';
 import { GraduationCap, Menu, ShieldCheck } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useSession } from '@/context/useSession';
+import { authService } from '@/services';
 import { ROUTE_TITLES } from './navigationConfig';
 
 export interface TopBarProps {
@@ -21,7 +22,7 @@ export function TopBar({
 
   const routeMeta =
     ROUTE_TITLES.find((entry) => pathname.startsWith(entry.prefix)) ?? {
-      section: 'Meridian SLCM',
+      section: 'MIT Manipal SLCM',
       title: 'Portal',
     };
 
@@ -91,42 +92,44 @@ export function TopBar({
         </div>
 
         <div className="relative z-10 flex shrink-0 items-center gap-2.5">
-          <div
-            role="group"
-            aria-label="Preview portal role"
-            className="inline-flex items-center rounded-[var(--radius-sm)] border border-white/70 bg-surface-subtle/65 p-0.5 shadow-[inset_0_1px_1px_rgba(20,24,31,0.04)] backdrop-blur-md"
-          >
-            <button
-              type="button"
-              onClick={() => switchRole('student')}
-              aria-pressed={user?.role === 'student'}
-              className={[
-                'inline-flex items-center gap-1.5 rounded-[calc(var(--radius-sm)-2px)] px-2.5 py-1 text-xs font-medium cursor-pointer',
-                'transition-colors duration-[var(--duration-fast)]',
-                user?.role === 'student'
-                  ? 'bg-white text-ink-primary shadow-[var(--shadow-xs)]'
-                  : 'text-ink-muted hover:text-ink-primary',
-              ].join(' ')}
+          {!authService.isRemoteMode() ? (
+            <div
+              role="group"
+              aria-label="Preview portal role"
+              className="inline-flex items-center rounded-[var(--radius-sm)] border border-white/70 bg-surface-subtle/65 p-0.5 shadow-[inset_0_1px_1px_rgba(20,24,31,0.04)] backdrop-blur-md"
             >
-              <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Student</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => switchRole('admin')}
-              aria-pressed={user?.role === 'admin'}
-              className={[
-                'inline-flex items-center gap-1.5 rounded-[calc(var(--radius-sm)-2px)] px-2.5 py-1 text-xs font-medium cursor-pointer',
-                'transition-colors duration-[var(--duration-fast)]',
-                user?.role === 'admin'
-                  ? 'bg-white text-ink-primary shadow-[var(--shadow-xs)]'
-                  : 'text-ink-muted hover:text-ink-primary',
-              ].join(' ')}
-            >
-              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Admin</span>
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={() => switchRole('student')}
+                aria-pressed={user?.role === 'student'}
+                className={[
+                  'inline-flex items-center gap-1.5 rounded-[calc(var(--radius-sm)-2px)] px-2.5 py-1 text-xs font-medium cursor-pointer',
+                  'transition-colors duration-[var(--duration-fast)]',
+                  user?.role === 'student'
+                    ? 'bg-white text-ink-primary shadow-[var(--shadow-xs)]'
+                    : 'text-ink-muted hover:text-ink-primary',
+                ].join(' ')}
+              >
+                <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Student</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => switchRole('admin')}
+                aria-pressed={user?.role === 'admin'}
+                className={[
+                  'inline-flex items-center gap-1.5 rounded-[calc(var(--radius-sm)-2px)] px-2.5 py-1 text-xs font-medium cursor-pointer',
+                  'transition-colors duration-[var(--duration-fast)]',
+                  user?.role === 'admin'
+                    ? 'bg-white text-ink-primary shadow-[var(--shadow-xs)]'
+                    : 'text-ink-muted hover:text-ink-primary',
+                ].join(' ')}
+              >
+                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Admin</span>
+              </button>
+            </div>
+          ) : null}
 
           <Link
             to="/login"

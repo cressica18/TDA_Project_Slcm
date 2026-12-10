@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test.describe('Meridian SLCM Phase 2 Browser Verification', () => {
+test.describe('MIT Manipal SLCM Browser Verification', () => {
   test('completes login flow with error handling and redirect to /dashboard', async ({
     page,
   }) => {
@@ -137,7 +137,7 @@ test.describe('Meridian SLCM Phase 2 Browser Verification', () => {
     await uploadDialog.locator('#admin-doc-file-input').setInputFiles({
       name: 'placement-guidelines-2027.txt',
       mimeType: 'text/plain',
-      buffer: Buffer.from('Meridian Campus Placement Policy 2027'),
+      buffer: Buffer.from('Sample Campus Placement Policy 2027'),
     });
     await uploadDialog
       .getByLabel(/Document title/i)

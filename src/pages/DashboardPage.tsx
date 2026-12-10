@@ -20,7 +20,7 @@ import {
   type BadgeVariant,
 } from '@/components/ui';
 import { useSession } from '@/context/useSession';
-import { chatService, studentService } from '@/services';
+import { authService, chatService, studentService } from '@/services';
 import type {
   AcademicActivityItem,
   ConversationSummary,
@@ -200,9 +200,16 @@ export function DashboardPage() {
 
       {/* Open Typographic Academic Dossier (Rule-separated, no boxed card container) */}
       <section aria-labelledby="student-profile-heading">
-        <h2 id="student-profile-heading" className="visually-hidden">
-          Student Academic Profile
-        </h2>
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h2 id="student-profile-heading" className="visually-hidden">
+            Student Academic Profile
+          </h2>
+          {!authService.isRemoteMode() ? (
+            <p className="font-mono text-[0.6875rem] text-ink-muted">
+              Sample student record shown for local preview (not live institutional data).
+            </p>
+          ) : null}
+        </div>
         <dl className="grid gap-y-6 border-y border-border-hairline py-6 sm:grid-cols-2 sm:gap-x-8 lg:grid-cols-4 lg:gap-x-0 lg:divide-x lg:divide-border-hairline">
           <div className="lg:pe-7">
             <dt className="font-mono text-[0.6875rem] uppercase tracking-[0.09em] text-ink-muted">
@@ -306,7 +313,7 @@ export function DashboardPage() {
             <div className="pt-6">
               <EmptyState
                 title="No policy conversations yet"
-                description="Start a conversation with the Meridian Policy Assistant to inspect ordinances and verified citations."
+                description="Start a conversation with the MIT Manipal SLCM Policy Assistant to inspect ordinances and verified citations."
                 action={
                   <Button
                     onClick={() => void handleStartNewConversation()}

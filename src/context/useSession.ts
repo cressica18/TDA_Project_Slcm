@@ -7,6 +7,7 @@ import type {
 } from '@/types';
 
 export interface SessionContextValue extends AuthSession {
+  sessionExpired: boolean;
   login: (credentials: LoginCredentials) => Promise<UserProfile>;
   logout: () => Promise<void>;
   refreshSession: () => Promise<void>;

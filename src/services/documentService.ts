@@ -4,6 +4,7 @@ import type {
   DocumentUploadMetadata,
   DocumentUploadResponse,
   IngestionJob,
+  PaginatedResponse,
   PolicyDocument,
   SupportedFileExtension,
 } from '@/types';
@@ -11,7 +12,9 @@ import { ApiError, apiClient } from './apiClient';
 
 const USE_REMOTE_API = Boolean(import.meta.env.VITE_API_BASE_URL);
 
-export const MAX_UPLOAD_SIZE_BYTES = 25 * 1024 * 1024; // 25 MB
+export const MAX_UPLOAD_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
+export const MAX_DOCUMENT_PAGES = 100;
+export const MAX_EXTRACTED_CHARS = 1_000_000;
 
 const ALLOWED_EXTENSIONS = new Set<SupportedFileExtension>(['pdf', 'docx', 'txt']);
 const ALLOWED_MIME_TYPES = new Set([
@@ -39,7 +42,8 @@ export function validatePolicyFile(file: File): {
   if (!ext || !ALLOWED_EXTENSIONS.has(ext) || !mimeAllowed) {
     return {
       valid: false,
-      error: 'Unsupported file format (415). Only PDF, DOCX, and TXT files are accepted.',
+      error:
+        'Unsupported file format (415). Only PDF, DOCX, and TXT files are accepted.',
     };
   }
 
@@ -53,15 +57,38 @@ export function validatePolicyFile(file: File): {
   if (file.size > MAX_UPLOAD_SIZE_BYTES) {
     return {
       valid: false,
-      error: 'File exceeds the 25 MB limit (413 Payload Too Large).',
+      error: 'File exceeds the 10 MB upload limit (413 Payload Too Large).',
     };
   }
 
   return { valid: true, extension: ext };
 }
 
+export async function validateDocumentExtractionLimits(file: File): Promise<{
+  valid: boolean;
+  error?: string;
+}> {
+  const ext = extractFileExtension(file.name);
+  if (ext === 'txt' && typeof file.text === 'function') {
+    const content = await file.text();
+    if (content.length > MAX_EXTRACTED_CHARS) {
+      return {
+        valid: false,
+        error: `Text document exceeds the ${MAX_EXTRACTED_CHARS.toLocaleString()}-character extraction limit.`,
+      };
+    }
+  }
+  return { valid: true };
+}
+
 export function mapDocumentServiceError(error: unknown): string {
   if (error instanceof ApiError) {
+    if (error.isOffline) {
+      return 'You appear to be offline. Reconnect and retry the document action.';
+    }
+    if (error.isNetworkError) {
+      return 'Network error while reaching the document service. Check connectivity and try again.';
+    }
     switch (error.status) {
       case 401:
         return 'Your session has expired (401). Please sign in again to manage documents.';
@@ -70,9 +97,14 @@ export function mapDocumentServiceError(error: unknown): string {
       case 409:
         return 'A policy document with this title or version already exists (409 Conflict).';
       case 413:
-        return 'Uploaded file exceeds the server size limit (413 Payload Too Large).';
+        return 'Uploaded file exceeds the 10 MB server limit (413 Payload Too Large).';
       case 415:
         return 'Unsupported media type (415). Upload a PDF, DOCX, or TXT file.';
+      case 422:
+        return (
+          error.message ||
+          `Document exceeds parsing limits (max ${MAX_DOCUMENT_PAGES} pages or ${MAX_EXTRACTED_CHARS.toLocaleString()} extracted characters).`
+        );
       default:
         return error.message || `Document operation failed (${error.status}).`;
     }
@@ -170,11 +202,76 @@ function delay(ms: number, signal?: AbortSignal): Promise<void> {
 // ============================================================================
 
 export const documentService = {
-  async listDocuments(signal?: AbortSignal): Promise<PolicyDocument[]> {
+  async listDocumentsPage(
+    params: { cursor?: string | null; limit?: number } = {},
+    signal?: AbortSignal,
+  ): Promise<PaginatedResponse<PolicyDocument>> {
+    const limit = params.limit ?? 20;
+
     if (USE_REMOTE_API) {
-      return apiClient.get<PolicyDocument[]>('/api/v1/documents', { signal });
+      const search = new URLSearchParams();
+      if (params.cursor) search.set('cursor', params.cursor);
+      search.set('limit', String(limit));
+      return apiClient.get<PaginatedResponse<PolicyDocument>>(
+        `/api/v1/documents?${search.toString()}`,
+        { signal },
+      );
     }
-    return mockDocuments.map((doc) => ({ ...doc }));
+
+    const startIndex = params.cursor
+      ? Math.max(
+          0,
+          mockDocuments.findIndex((item) => item.id === params.cursor) + 1,
+        )
+      : 0;
+    const slice = mockDocuments
+      .slice(startIndex, startIndex + limit)
+      .map((doc) => ({ ...doc }));
+    const hasMore = startIndex + limit < mockDocuments.length;
+    const nextCursor =
+      hasMore && slice.length > 0 ? slice[slice.length - 1].id : null;
+
+    return {
+      items: slice,
+      nextCursor,
+      hasMore,
+      totalCount: mockDocuments.length,
+    };
+  },
+
+  async listDocuments(signal?: AbortSignal): Promise<PolicyDocument[]> {
+    const page = await documentService.listDocumentsPage({ limit: 50 }, signal);
+    return page.items;
+  },
+
+  async downloadDocumentVersion(
+    documentId: string,
+    version: string | undefined,
+    fallbackUrl: string,
+    fileName: string,
+  ): Promise<void> {
+    if (USE_REMOTE_API) {
+      const query = version ? `?version=${encodeURIComponent(version)}` : '';
+      const blob = await apiClient.downloadBlob(
+        `/api/v1/documents/${encodeURIComponent(documentId)}/download${query}`,
+      );
+      const blobUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = blobUrl;
+      anchor.download = fileName;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+      return;
+    }
+
+    const anchor = document.createElement('a');
+    anchor.href = fallbackUrl;
+    anchor.download = fileName;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
   },
 
   async uploadDocument(
@@ -188,6 +285,14 @@ export const documentService = {
       throw new ApiError(
         fileValidation.error ?? 'Unsupported file format.',
         file.size > MAX_UPLOAD_SIZE_BYTES ? 413 : 415,
+      );
+    }
+
+    const limitValidation = await validateDocumentExtractionLimits(file);
+    if (!limitValidation.valid) {
+      throw new ApiError(
+        limitValidation.error ?? 'Document exceeds extraction limits.',
+        422,
       );
     }
 

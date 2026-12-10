@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { PolicyBookViewer } from '@/components/effects';
 import { Badge } from '@/components/ui';
+import { documentService } from '@/services';
 import type { SourceCitation } from '@/types';
 
 export interface CitationCardProps {
@@ -43,7 +44,10 @@ export function CitationCard({
               <span className="inline-flex h-5 min-w-5 items-center justify-center rounded bg-accent-soft px-1 text-[0.6875rem] font-semibold text-accent">
                 {String(index + 1).padStart(2, '0')}
               </span>
-              <span>{citation.documentCode}</span>
+              <span>
+                {citation.documentCode}
+                {citation.documentVersion ? ` · ${citation.documentVersion}` : ''}
+              </span>
             </span>
             <Badge variant={isConflict ? 'warning' : 'neutral'}>
               {citation.effectiveTerm}
@@ -89,14 +93,21 @@ export function CitationCard({
             <ExternalLink className="h-3 w-3" aria-hidden="true" />
           </a>
 
-          <a
-            href={citation.sourceUrl}
-            download={`${citation.documentCode}.html`}
-            className="inline-flex items-center gap-1 font-medium text-ink-secondary hover:text-ink-primary hover:underline no-underline"
+          <button
+            type="button"
+            onClick={() =>
+              void documentService.downloadDocumentVersion(
+                citation.documentId,
+                citation.documentVersion,
+                citation.sourceUrl,
+                `${citation.documentCode}${citation.documentVersion ? `-${citation.documentVersion}` : ''}.html`,
+              )
+            }
+            className="inline-flex items-center gap-1 font-medium text-ink-secondary hover:text-ink-primary hover:underline cursor-pointer"
           >
             <Download className="h-3 w-3" aria-hidden="true" />
             <span>Download excerpt</span>
-          </a>
+          </button>
         </div>
       </li>
 

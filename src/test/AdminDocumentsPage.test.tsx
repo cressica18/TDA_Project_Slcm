@@ -218,6 +218,9 @@ describe('Phase 3: Admin Document Management', () => {
     expect(mapDocumentServiceError(new ApiError('Too large', 413))).toMatch(
       /413 Payload Too Large/,
     );
+    expect(mapDocumentServiceError(new ApiError('Limit', 422))).toMatch(
+      /Limit|100 pages/i,
+    );
     expect(mapDocumentServiceError(new ApiError('Unsupported', 415))).toMatch(
       /415/,
     );

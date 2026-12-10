@@ -5,6 +5,7 @@ import type {
   ConversationThread,
   CreateConversationRequest,
   EvidenceStatus,
+  PaginatedResponse,
   SendMessageRequest,
   SendMessageResponse,
   SourceCitation,
@@ -13,11 +14,21 @@ import { ApiError, apiClient } from './apiClient';
 
 const USE_REMOTE_API = Boolean(import.meta.env.VITE_API_BASE_URL);
 
-// Stateful in-memory conversation store for Phase 2 standalone mock interactions.
+// Stateful in-memory conversation store for standalone mock interactions.
 let mockThreads: ConversationThread[] = MOCK_CONVERSATIONS.map((thread) => ({
   ...thread,
   messages: [...thread.messages],
 }));
+
+// Deduplication log keyed by `${conversationId}:${clientMessageId}` for retry safety.
+const processedClientMessages = new Map<string, SendMessageResponse>();
+
+export function createClientMessageId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `msg-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
+}
 
 function formatClockTime(date: Date): string {
   return date.toLocaleTimeString('en-US', {
@@ -52,7 +63,12 @@ function buildMockAssistantReply(prompt: string): {
 } {
   const lower = prompt.toLowerCase();
 
-  if (lower.includes('makeup') || lower.includes('make-up') || lower.includes('exam') || lower.includes('deadline')) {
+  if (
+    lower.includes('makeup') ||
+    lower.includes('make-up') ||
+    lower.includes('exam') ||
+    lower.includes('deadline')
+  ) {
     return {
       topic: 'Examinations & Grading',
       evidenceStatus: 'conflicting_evidence',
@@ -68,7 +84,12 @@ function buildMockAssistantReply(prompt: string): {
     };
   }
 
-  if (lower.includes('scholarship') || lower.includes('cgpa') || lower.includes('merit') || lower.includes('remission')) {
+  if (
+    lower.includes('scholarship') ||
+    lower.includes('cgpa') ||
+    lower.includes('merit') ||
+    lower.includes('remission')
+  ) {
     return {
       topic: 'Financial Aid & Scholarships',
       evidenceStatus: 'answered',
@@ -83,7 +104,11 @@ function buildMockAssistantReply(prompt: string): {
     };
   }
 
-  if (lower.includes('overload') || lower.includes('credit') || lower.includes('elective')) {
+  if (
+    lower.includes('overload') ||
+    lower.includes('credit') ||
+    lower.includes('elective')
+  ) {
     return {
       topic: 'Academic Regulations',
       evidenceStatus: 'answered',
@@ -94,7 +119,12 @@ function buildMockAssistantReply(prompt: string): {
     };
   }
 
-  if (lower.includes('attendance') || lower.includes('medical') || lower.includes('condonation') || lower.includes('lab')) {
+  if (
+    lower.includes('attendance') ||
+    lower.includes('medical') ||
+    lower.includes('condonation') ||
+    lower.includes('lab')
+  ) {
     return {
       topic: 'Attendance & Leave',
       evidenceStatus: 'answered',
@@ -108,7 +138,12 @@ function buildMockAssistantReply(prompt: string): {
     };
   }
 
-  if (lower.includes('hostel') || lower.includes('internship') || lower.includes('summer') || lower.includes('unpaid')) {
+  if (
+    lower.includes('hostel') ||
+    lower.includes('internship') ||
+    lower.includes('summer') ||
+    lower.includes('unpaid')
+  ) {
     return {
       topic: 'Hostel & Campus Life',
       evidenceStatus: 'insufficient_evidence',
@@ -139,16 +174,48 @@ function toSummary(thread: ConversationThread): ConversationSummary {
 }
 
 export const chatService = {
-  async listConversations(signal?: AbortSignal): Promise<ConversationSummary[]> {
+  async listConversationsPage(
+    params: { cursor?: string | null; limit?: number } = {},
+    signal?: AbortSignal,
+  ): Promise<PaginatedResponse<ConversationSummary>> {
+    const limit = params.limit ?? 20;
+
     if (USE_REMOTE_API) {
-      return apiClient.get<ConversationSummary[]>('/api/v1/conversations', {
-        signal,
-      });
+      const search = new URLSearchParams();
+      if (params.cursor) search.set('cursor', params.cursor);
+      search.set('limit', String(limit));
+      return apiClient.get<PaginatedResponse<ConversationSummary>>(
+        `/api/v1/conversations?${search.toString()}`,
+        { signal },
+      );
     }
 
-    return [...mockThreads]
+    const sorted = [...mockThreads]
       .sort((a, b) => b.updatedAtIso.localeCompare(a.updatedAtIso))
       .map(toSummary);
+
+    const startIndex = params.cursor
+      ? Math.max(
+          0,
+          sorted.findIndex((item) => item.id === params.cursor) + 1,
+        )
+      : 0;
+    const slice = sorted.slice(startIndex, startIndex + limit);
+    const hasMore = startIndex + limit < sorted.length;
+    const nextCursor =
+      hasMore && slice.length > 0 ? slice[slice.length - 1].id : null;
+
+    return {
+      items: slice,
+      nextCursor,
+      hasMore,
+      totalCount: sorted.length,
+    };
+  },
+
+  async listConversations(signal?: AbortSignal): Promise<ConversationSummary[]> {
+    const page = await chatService.listConversationsPage({ limit: 50 }, signal);
+    return page.items;
   },
 
   async createConversation(
@@ -242,6 +309,21 @@ export const chatService = {
 
     await delay(650, signal);
 
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      throw new ApiError(
+        'You appear to be offline. Your prompt is preserved—reconnect and retry.',
+        0,
+        undefined,
+        { code: 'OFFLINE', isNetworkError: true, isOffline: true },
+      );
+    }
+
+    const dedupeKey = `${conversationId}:${payload.clientMessageId}`;
+    const existingResponse = processedClientMessages.get(dedupeKey);
+    if (existingResponse) {
+      return existingResponse;
+    }
+
     const content = payload.content.trim();
     const lower = content.toLowerCase();
 
@@ -263,6 +345,7 @@ export const chatService = {
 
     const userMessage: ChatMessage = {
       id: `msg-u-${now.getTime()}`,
+      clientMessageId: payload.clientMessageId,
       conversationId,
       role: 'user',
       content,
@@ -306,18 +389,20 @@ export const chatService = {
       idx === threadIndex ? updatedThread : t,
     );
 
-    return {
+    const result: SendMessageResponse = {
       userMessage,
       assistantMessage,
       conversation: toSummary(updatedThread),
     };
+    processedClientMessages.set(dedupeKey, result);
+    return result;
   },
 
   resetMockStore(): void {
+    processedClientMessages.clear();
     mockThreads = MOCK_CONVERSATIONS.map((thread) => ({
       ...thread,
       messages: [...thread.messages],
     }));
   },
 };
-

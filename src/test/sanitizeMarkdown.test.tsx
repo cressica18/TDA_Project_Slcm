@@ -26,8 +26,8 @@ describe('Sanitized Markdown Renderer', () => {
   it('rejects javascript: and data: URLs while allowing safe https and relative links', () => {
     expect(sanitizeUrl('javascript:alert(1)')).toBeNull();
     expect(sanitizeUrl('data:text/html,<script>alert(1)</script>')).toBeNull();
-    expect(sanitizeUrl('https://meridian.edu/policies')).toBe(
-      'https://meridian.edu/policies',
+    expect(sanitizeUrl('https://example.edu/policies')).toBe(
+      'https://example.edu/policies',
     );
     expect(sanitizeUrl('/policies/POL-ACD-104.html')).toBe(
       '/policies/POL-ACD-104.html',

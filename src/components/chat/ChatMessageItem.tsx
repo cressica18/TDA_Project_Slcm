@@ -24,7 +24,7 @@ export function ChatMessageItem({ message }: { message: ChatMessage }) {
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-mono text-xs font-medium uppercase tracking-[0.06em] text-ink-muted">
-          {isUser ? 'You · Student Inquiry' : 'Meridian Policy Assistant'}
+          {isUser ? 'You · Student Inquiry' : 'MIT Manipal Policy Assistant'}
         </span>
 
         <div className="flex flex-wrap items-center gap-2">

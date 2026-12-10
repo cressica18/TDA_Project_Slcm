@@ -3,11 +3,19 @@ export type EvidenceStatus =
   | 'insufficient_evidence'
   | 'conflicting_evidence';
 
+export interface PaginatedResponse<T> {
+  items: T[];
+  nextCursor: string | null;
+  hasMore: boolean;
+  totalCount?: number;
+}
+
 export interface SourceCitation {
   id: string;
   documentId: string;
   documentCode: string;
   documentTitle: string;
+  documentVersion?: string;
   sectionRef: string;
   pageNumber?: number;
   excerpt: string;
@@ -18,6 +26,7 @@ export interface SourceCitation {
 
 export interface ChatMessage {
   id: string;
+  clientMessageId?: string;
   conversationId: string;
   role: 'user' | 'assistant';
   content: string;
@@ -52,6 +61,7 @@ export interface CreateConversationRequest {
 
 export interface SendMessageRequest {
   content: string;
+  clientMessageId: string;
 }
 
 export interface SendMessageResponse {

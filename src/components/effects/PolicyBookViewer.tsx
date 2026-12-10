@@ -246,7 +246,7 @@ export function PolicyBookViewer({
                   <div>
                     <div className="inline-flex items-center gap-1.5 font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-accent">
                       <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Meridian Institutional Folio</span>
+                      <span>MIT Manipal SLCM · Sample Policy Folio</span>
                     </div>
                     <h2 className="mt-4 font-serif text-xl font-medium leading-snug text-ink-primary">
                       {folio.documentTitle}

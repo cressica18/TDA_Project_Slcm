@@ -16,15 +16,29 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState<boolean>(() =>
     authService.isRemoteMode(),
   );
+  const [sessionExpired, setSessionExpired] = useState<boolean>(false);
 
   const refreshSession = useCallback(async () => {
     setIsLoading(true);
     try {
       const currentUser = await authService.getCurrentUser();
       setUser(currentUser);
+      if (currentUser) {
+        setSessionExpired(false);
+      }
     } finally {
       setIsLoading(false);
     }
+  }, []);
+
+  useEffect(() => {
+    function handleUnauthorized() {
+      setUser(null);
+      setSessionExpired(true);
+    }
+    window.addEventListener('slcm:unauthorized', handleUnauthorized);
+    return () =>
+      window.removeEventListener('slcm:unauthorized', handleUnauthorized);
   }, []);
 
   useEffect(() => {
@@ -55,6 +69,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     try {
       const authenticatedUser = await authService.login(credentials);
       setUser(authenticatedUser);
+      setSessionExpired(false);
       return authenticatedUser;
     } finally {
       setIsLoading(false);
@@ -66,6 +81,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     try {
       await authService.logout();
       setUser(null);
+      setSessionExpired(false);
     } finally {
       setIsLoading(false);
     }
@@ -74,6 +90,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const switchRole = useCallback((nextRole: UserRole) => {
     const nextUser = authService.setMockRolePreview(nextRole);
     setUser(nextUser);
+    setSessionExpired(false);
   }, []);
 
   const value = useMemo<SessionContextValue>(
@@ -81,12 +98,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       user,
       isAuthenticated: Boolean(user),
       isLoading,
+      sessionExpired,
       login,
       logout,
       refreshSession,
       switchRole,
     }),
-    [user, isLoading, login, logout, refreshSession, switchRole],
+    [
+      user,
+      isLoading,
+      sessionExpired,
+      login,
+      logout,
+      refreshSession,
+      switchRole,
+    ],
   );
 
   return (

@@ -22,7 +22,7 @@ export const POLICY_FOLIOS: Record<string, PolicyFolio> = {
         pageNumber: 1,
         sectionHeading: 'Section 1.1 — Scope & Academic Standing',
         body: [
-          'These regulations govern all full-time undergraduate degree candidates enrolled across Meridian Institute departments effective Autumn 2026.',
+          'Sample policy fixture for local MIT Manipal SLCM preview. These illustrative regulations govern full-time undergraduate degree candidates effective Autumn 2026.',
           'Each registered student is evaluated at the conclusion of every regular semester on cumulative grade point average (CGPA), earned credit velocity, and course-level attendance.',
         ],
       },

@@ -11,6 +11,7 @@ export type {
   ConversationThread,
   CreateConversationRequest,
   EvidenceStatus,
+  PaginatedResponse,
   SendMessageRequest,
   SendMessageResponse,
   SourceCitation,

@@ -30,4 +30,5 @@ export interface LoginCredentials {
 
 export interface AuthMeResponse {
   user: UserProfile;
+  csrfToken?: string;
 }

@@ -16,7 +16,7 @@ function renderAtRoute(initialEntry: string) {
   );
 }
 
-describe('Meridian SLCM Phase 2 Student Experience', () => {
+describe('MIT Manipal SLCM Student Experience', () => {
   beforeEach(() => {
     chatService.resetMockStore();
   });
@@ -27,7 +27,7 @@ describe('Meridian SLCM Phase 2 Student Experience', () => {
     const main = screen.getByRole('main');
     expect(within(main).getByText(/Aarav Kulkarni/i)).toBeInTheDocument();
     expect(
-      within(main).getByText(/aarav\.kulkarni@meridian\.edu/i),
+      within(main).getByText(/aarav\.kulkarni@example\.edu/i),
     ).toBeInTheDocument();
     expect(
       within(main).getByText(/Computer Science & Engineering/i),

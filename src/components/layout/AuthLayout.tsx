@@ -30,7 +30,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
         <SilkCanvas pointerRef={pointerRef} />
 
         <div className="relative z-10">
-          <BrandMark to="/dashboard" subtitle="Institutional Policy & Student Records" />
+          <BrandMark to="/dashboard" subtitle="Manipal Institute of Technology" />
         </div>
 
         <div className="relative z-10 max-w-md space-y-6 rounded-[var(--radius-lg)] border border-white/60 bg-white/55 p-7 shadow-[var(--shadow-sm)] backdrop-blur-md">
@@ -66,7 +66,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
         </div>
 
         <p className="relative z-10 text-xs font-medium text-ink-secondary">
-          Office of Academic Affairs · Meridian Institute
+          Student Life Cycle Management · Manipal Institute of Technology
         </p>
       </aside>
 
@@ -74,7 +74,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
       <main className="flex flex-col justify-center px-4 py-10 sm:px-8 lg:col-span-7 lg:px-14">
         <div className="mx-auto w-full max-w-[26rem]">
           <div className="mb-8 lg:hidden">
-            <BrandMark to="/dashboard" subtitle="Academic Lifecycle" />
+            <BrandMark to="/dashboard" subtitle="Manipal Institute of Technology" />
           </div>
           {children}
         </div>

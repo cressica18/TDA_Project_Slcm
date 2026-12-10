@@ -28,7 +28,11 @@ import {
   ChatMessageItem,
   EVIDENCE_STATUS_CONFIG,
 } from '@/components/chat';
-import { chatService, studentService } from '@/services';
+import {
+  chatService,
+  createClientMessageId,
+  studentService,
+} from '@/services';
 import type {
   ConversationSummary,
   ConversationThread,
@@ -38,6 +42,7 @@ import type {
 interface FailedAttempt {
   conversationId: string;
   prompt: string;
+  clientMessageId: string;
   errorMessage: string;
 }
 
@@ -58,6 +63,9 @@ export function ChatPage() {
   const locationState = location.state as ChatLocationState | null;
 
   const [threads, setThreads] = useState<ConversationSummary[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [hasMoreThreads, setHasMoreThreads] = useState(false);
+  const [isLoadingMoreThreads, setIsLoadingMoreThreads] = useState(false);
   const [threadState, setThreadState] = useState<{
     requestedId: string;
     thread: ConversationThread | null;
@@ -76,15 +84,37 @@ export function ChatPage() {
   useEffect(() => {
     const controller = new AbortController();
     chatService
-      .listConversations(controller.signal)
-      .then((list) => {
+      .listConversationsPage({ limit: 15 }, controller.signal)
+      .then((page) => {
         if (!controller.signal.aborted) {
-          setThreads(list);
+          setThreads(page.items);
+          setNextCursor(page.nextCursor);
+          setHasMoreThreads(page.hasMore);
         }
       })
       .catch(() => {});
     return () => controller.abort();
   }, []);
+
+  async function handleLoadMoreThreads() {
+    if (!hasMoreThreads || !nextCursor || isLoadingMoreThreads) return;
+    setIsLoadingMoreThreads(true);
+    try {
+      const page = await chatService.listConversationsPage({
+        cursor: nextCursor,
+        limit: 15,
+      });
+      setThreads((prev) => {
+        const seen = new Set(prev.map((item) => item.id));
+        const additions = page.items.filter((item) => !seen.has(item.id));
+        return [...prev, ...additions];
+      });
+      setNextCursor(page.nextCursor);
+      setHasMoreThreads(page.hasMore);
+    } finally {
+      setIsLoadingMoreThreads(false);
+    }
+  }
 
   useEffect(() => {
     if (!id) {
@@ -113,9 +143,16 @@ export function ChatPage() {
     id && threadState?.requestedId === id ? threadState.thread : null;
 
   const sendToConversation = useCallback(
-    async (targetConversationId: string, promptText: string) => {
+    async (
+      targetConversationId: string,
+      promptText: string,
+      existingClientMessageId?: string,
+    ) => {
       const trimmed = promptText.trim();
       if (!trimmed) return;
+
+      const clientMessageId =
+        existingClientMessageId ?? createClientMessageId();
 
       setIsSending(true);
       setPendingPrompt(trimmed);
@@ -124,22 +161,26 @@ export function ChatPage() {
       try {
         await chatService.sendMessage(targetConversationId, {
           content: trimmed,
+          clientMessageId,
         });
-        const [updatedThread, updatedList] = await Promise.all([
+        const [updatedThread, page] = await Promise.all([
           chatService.getConversationById(targetConversationId),
-          chatService.listConversations(),
+          chatService.listConversationsPage({ limit: 15 }),
         ]);
         setThreadState({
           requestedId: targetConversationId,
           thread: updatedThread,
         });
-        setThreads(updatedList);
+        setThreads(page.items);
+        setNextCursor(page.nextCursor);
+        setHasMoreThreads(page.hasMore);
         setPendingPrompt(null);
       } catch (error) {
         setPendingPrompt(null);
         setFailedAttempt({
           conversationId: targetConversationId,
           prompt: trimmed,
+          clientMessageId,
           errorMessage:
             error instanceof Error
               ? error.message
@@ -190,12 +231,15 @@ export function ChatPage() {
     if (!id) {
       setIsSending(true);
       setPendingPrompt(text);
+      const clientMessageId = createClientMessageId();
       try {
         const created = await chatService.createConversation({
           initialMessage: text,
         });
-        const list = await chatService.listConversations();
-        setThreads(list);
+        const page = await chatService.listConversationsPage({ limit: 15 });
+        setThreads(page.items);
+        setNextCursor(page.nextCursor);
+        setHasMoreThreads(page.hasMore);
         navigate(`/chat/${created.id}`, {
           state: { initialPrompt: text },
         });
@@ -205,6 +249,7 @@ export function ChatPage() {
         setFailedAttempt({
           conversationId: 'new',
           prompt: text,
+          clientMessageId,
           errorMessage:
             error instanceof Error
               ? error.message
@@ -223,7 +268,11 @@ export function ChatPage() {
       await handleSendPrompt(failedAttempt.prompt);
       return;
     }
-    await sendToConversation(failedAttempt.conversationId, failedAttempt.prompt);
+    await sendToConversation(
+      failedAttempt.conversationId,
+      failedAttempt.prompt,
+      failedAttempt.clientMessageId,
+    );
   }
 
   const activeThreadSummary = threads.find((t) => t.id === id);
@@ -323,40 +372,61 @@ export function ChatPage() {
                 <span>New</span>
               </button>
             </div>
-            <ul className="max-h-[34rem] divide-y divide-border-hairline overflow-y-auto">
-              {threads.map((item) => {
-                const statusMeta = EVIDENCE_STATUS_CONFIG[item.lastEvidenceStatus];
-                return (
-                  <li key={item.id}>
-                    <NavLink
-                      to={`/chat/${item.id}`}
-                      className={({ isActive }) =>
-                        [
-                          'group relative block px-4 py-3.5 text-start no-underline transition-colors duration-[var(--duration-fast)]',
-                          isActive
-                            ? 'bg-accent-soft/75 border-s-2 border-accent'
-                            : 'hover:bg-surface-subtle/60',
-                        ].join(' ')
-                      }
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <p className="text-sm font-medium leading-snug text-ink-primary group-hover:text-accent">
-                          {item.title}
+            {threads.length === 0 ? (
+              <div className="px-4 py-6 text-center text-xs text-ink-muted">
+                No previous policy inquiries yet.
+              </div>
+            ) : (
+              <ul className="max-h-[34rem] divide-y divide-border-hairline overflow-y-auto">
+                {threads.map((item) => {
+                  const statusMeta = EVIDENCE_STATUS_CONFIG[item.lastEvidenceStatus];
+                  return (
+                    <li key={item.id}>
+                      <NavLink
+                        to={`/chat/${item.id}`}
+                        className={({ isActive }) =>
+                          [
+                            'group relative block px-4 py-3.5 text-start no-underline transition-colors duration-[var(--duration-fast)]',
+                            isActive
+                              ? 'bg-accent-soft/75 border-s-2 border-accent'
+                              : 'hover:bg-surface-subtle/60',
+                          ].join(' ')
+                        }
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="text-sm font-medium leading-snug text-ink-primary group-hover:text-accent">
+                            {item.title}
+                          </p>
+                          <span
+                            title={statusMeta.label}
+                            aria-label={statusMeta.label}
+                            className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${DOT_COLOR_BY_STATUS[item.lastEvidenceStatus]}`}
+                          />
+                        </div>
+                        <p className="mt-1 font-mono text-[0.6875rem] text-ink-muted">
+                          {item.topic} · {item.updatedAt}
                         </p>
-                        <span
-                          title={statusMeta.label}
-                          aria-label={statusMeta.label}
-                          className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${DOT_COLOR_BY_STATUS[item.lastEvidenceStatus]}`}
-                        />
-                      </div>
-                      <p className="mt-1 font-mono text-[0.6875rem] text-ink-muted">
-                        {item.topic} · {item.updatedAt}
-                      </p>
-                    </NavLink>
-                  </li>
-                );
-              })}
-            </ul>
+                      </NavLink>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {hasMoreThreads ? (
+              <div className="border-t border-border-hairline p-3">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  fullWidth
+                  loading={isLoadingMoreThreads}
+                  onClick={() => void handleLoadMoreThreads()}
+                >
+                  {isLoadingMoreThreads
+                    ? 'Loading older threads…'
+                    : 'Load older threads'}
+                </Button>
+              </div>
+            ) : null}
           </Card>
         </aside>
 

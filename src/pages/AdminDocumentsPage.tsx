@@ -66,6 +66,9 @@ interface ActionFeedback {
 
 export function AdminDocumentsPage() {
   const [documents, setDocuments] = useState<PolicyDocument[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [hasMoreDocs, setHasMoreDocs] = useState(false);
+  const [isLoadingMoreDocs, setIsLoadingMoreDocs] = useState(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -96,9 +99,14 @@ export function AdminDocumentsPage() {
     setIsLoading(true);
     setLoadError(null);
     try {
-      const list = await documentService.listDocuments(signal);
+      const page = await documentService.listDocumentsPage(
+        { limit: 20 },
+        signal,
+      );
       if (!signal?.aborted) {
-        setDocuments(list);
+        setDocuments(page.items);
+        setNextCursor(page.nextCursor);
+        setHasMoreDocs(page.hasMore);
       }
     } catch (error) {
       if (!signal?.aborted) {
@@ -114,10 +122,12 @@ export function AdminDocumentsPage() {
   useEffect(() => {
     const controller = new AbortController();
     documentService
-      .listDocuments(controller.signal)
-      .then((list) => {
+      .listDocumentsPage({ limit: 20 }, controller.signal)
+      .then((page) => {
         if (!controller.signal.aborted) {
-          setDocuments(list);
+          setDocuments(page.items);
+          setNextCursor(page.nextCursor);
+          setHasMoreDocs(page.hasMore);
           setLoadError(null);
         }
       })
@@ -133,6 +143,31 @@ export function AdminDocumentsPage() {
       });
     return () => controller.abort();
   }, []);
+
+  async function handleLoadMoreDocuments() {
+    if (!hasMoreDocs || !nextCursor || isLoadingMoreDocs) return;
+    setIsLoadingMoreDocs(true);
+    try {
+      const page = await documentService.listDocumentsPage({
+        cursor: nextCursor,
+        limit: 20,
+      });
+      setDocuments((prev) => {
+        const seen = new Set(prev.map((d) => d.id));
+        const additions = page.items.filter((d) => !seen.has(d.id));
+        return [...prev, ...additions];
+      });
+      setNextCursor(page.nextCursor);
+      setHasMoreDocs(page.hasMore);
+    } catch (error) {
+      setFeedback({
+        tone: 'error',
+        message: mapDocumentServiceError(error),
+      });
+    } finally {
+      setIsLoadingMoreDocs(false);
+    }
+  }
 
   // Track tab visibility so polling pauses when the page is hidden.
   useEffect(() => {
@@ -717,15 +752,31 @@ export function AdminDocumentsPage() {
             }
           />
         ) : (
-          <DataTable
-            caption="College policy documents and ingestion status"
-            rows={filteredDocuments}
-            columns={columns}
-            getRowKey={(doc) => doc.id}
-            getRowClassName={(doc) =>
-              doc.isRetired ? 'bg-surface-subtle/45 opacity-80' : ''
-            }
-          />
+          <div className="space-y-4">
+            <DataTable
+              caption="College policy documents and ingestion status"
+              rows={filteredDocuments}
+              columns={columns}
+              getRowKey={(doc) => doc.id}
+              getRowClassName={(doc) =>
+                doc.isRetired ? 'bg-surface-subtle/45 opacity-80' : ''
+              }
+            />
+            {hasMoreDocs ? (
+              <div className="flex justify-center">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  loading={isLoadingMoreDocs}
+                  onClick={() => void handleLoadMoreDocuments()}
+                >
+                  {isLoadingMoreDocs
+                    ? 'Loading documents…'
+                    : 'Load more documents'}
+                </Button>
+              </div>
+            ) : null}
+          </div>
         )}
       </section>
 
