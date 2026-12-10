@@ -1,193 +1,182 @@
-# MIT Manipal — Student Life Cycle Management (SLCM) Portal
+# MIT Manipal SLCM — Frontend (`slcm_frontend`)
 
-Student Life Cycle Management (SLCM) web frontend for **Manipal Institute of Technology (MIT Manipal)**.
+React + TypeScript single-page application (SPA) for the **Student Life Cycle Management (SLCM)** Portal targeting **Manipal Institute of Technology (MIT Manipal)**.
 
-This repository contains the standalone React + TypeScript frontend (`slcm_frontend`), covering student authentication, the academic dashboard, an evidence-grounded AI policy chatbot interface, and an administrative policy document management workspace.
+This repository contains the standalone frontend module (`slcm_frontend`). It implements the student and administrator user interfaces, client-side validation, typed HTTP service layer, and in-memory mock fixtures while integrating strictly over HTTP JSON and `multipart/form-data` boundaries with external backend, RAG, and document-processing modules developed separately.
 
-> **Current Integration Status:** The frontend currently runs in **standalone mock mode** when `VITE_API_BASE_URL` is unset. Sample student profiles, policy excerpts, and job telemetry are local illustrative fixtures and do **not** represent verified live MIT Manipal records or official institute policies.
-
----
-
-## Problem Statement & Purpose
-
-University students and academic administrators routinely navigate fragmented ordinances, circulars, examination addenda, and scholarship rules. Searching static PDFs manually introduces ambiguity when circulars overlap or conflict.
-
-The MIT Manipal SLCM Portal provides:
-- A single student workspace surfacing semester context alongside policy inquiry history.
-- An AI policy assistant UI built to present **source-cited answers** and explicitly distinguish `answered`, `conflicting_evidence`, and `insufficient_evidence` outcomes rather than fabricating guidance.
-- An administrator document-governance portal to upload, validate, monitor ingestion jobs, retry failures, and retire superseded policy documents.
+> **Integration Note:** By default (`VITE_API_BASE_URL` unset), the frontend runs in **standalone mock mode** using synthetic fixtures in `src/mock/` and static sample excerpts in `public/policies/`. Sample student records, conversations, and policy entries are illustrative UI fixtures—not live MIT Manipal records or official institute policies.
 
 ---
 
-## Key Features
+## 1. Project Overview
 
-### Student Experience
-- **Authentication (`/login`):** Institutional email/password validation, show/hide password toggle, loading/error states, and HttpOnly cookie + CSRF-compatible session requests.
-- **Academic Dashboard (`/dashboard`):** Editorial overview with student profile dossier (name, email, department, semester, academic progress), policy inquiry ledger, quick-launch prompts, and academic notices.
-- **Policy Assistant (`/chat`, `/chat/:id`):**
-  - New conversations, cursor-paginated history rail, Enter-to-send composer, thinking state, auto-scroll, and client-generated UUID (`clientMessageId`) deduplication on retry.
-  - Sanitized Markdown rendering (`stripUnsafeHtml` + protocol validation) with zero `dangerouslySetInnerHTML`.
-  - Numbered source citation cards with page/section locators, excerpts, version-aware downloads, and an interactive **Book Flip Folio** reader (`PolicyBookViewer`).
-  - Explicit visual distinction for `answered`, `conflicting_evidence`, and `insufficient_evidence` responses.
+The SLCM frontend provides a unified web interface for two roles:
 
-### Administrator Experience
-- **Role-Gated Document Governance (`/admin/documents`):**
-  - Admin-only sidebar navigation and frontend route guard (`AdminRouteGuard`) returning a `403` view for non-admin sessions (backend authorization remains authoritative).
-  - Corpus statistics (`Total Documents`, `Ready`, `Processing`, `Failed`), search, category/status filters, and cursor pagination.
-  - Slide-over multipart upload drawer supporting drag-and-drop `PDF`, `DOCX`, and `TXT` files with client-side validation (`10 MB` size limit, `100`-page / `1,000,000`-character limits) and full metadata capture.
-  - 2-second job status polling while the page is visible (`queued` → `processing` → `ready` / `failed`), stopping automatically when jobs finish, fail, or the user leaves/hides the tab.
-  - Document detail viewer, failed-job retry, and retirement confirmation modal distinguishing retired records from active ones.
+- **Students** access their academic snapshot, review prior policy inquiries, and query college policies through an evidence-grounded conversational UI.
+- **Administrators** manage the policy document registry—uploading source files, monitoring processing jobs, retrying failed jobs, and retiring outdated documents.
+
+The frontend is built to decouple presentation and client workflows from backend execution: every screen communicates through typed service modules (`src/services/`) prepared for HTTP integration once live endpoints are connected.
 
 ---
 
-## Architecture & Tech Stack
+## 2. Frontend Features
 
-- **Framework:** React `^19.3.1`, TypeScript `~7.0.2`, Vite `^8.4.0`
+### Student Workflows
+- **Authentication (`/login`):** Institutional email and password form with client-side validation, password visibility toggle, loading/error states, and redirect to `/dashboard` on sign-in.
+- **Student Dashboard (`/dashboard`):** Displays the signed-in student's profile details (name, email, department, semester, academic standing), recent conversation threads with timestamps, quick-start inquiry prompts, and portal notices.
+- **AI Policy Chat (`/chat`, `/chat/:id`):**
+  - New conversation creation, auto-scrolling thread view, Enter-to-send composer (`Shift+Enter` for newline), thinking state, and failed-request retry.
+  - Sanitized Markdown rendering (`src/utils/sanitizeMarkdown.ts` + `MarkdownContent.tsx`) without `dangerouslySetInnerHTML`.
+  - Distinct visual treatments for three backend response states: `answered`, `conflicting_evidence`, and `insufficient_evidence`.
+- **Conversation History:** Cursor-paginated conversation list supporting navigation across threads and graceful empty/offline states.
+- **Source Citations:** Expandable citation cards displaying document title, document code/version, page or section locator, excerpt, download link, and an interactive book-style excerpt reader (`PolicyBookViewer`).
+
+### Administrator Workflows
+- **Document Management (`/admin/documents`):**
+  - Role-gated via `AdminRouteGuard` (renders a `403` access view for student sessions) with admin links hidden in student navigation.
+  - Summary counters (`Total`, `Ready`, `Processing`, `Failed`), search input, category/status filters, and cursor pagination.
+  - Slide-over upload drawer supporting drag-and-drop `PDF`, `DOCX`, and `TXT` selection, client-side validation (`10 MB` file size limit, `.txt` character-count guard against the `1,000,000`-character limit, and metadata fields for title, category, department, academic year, effective/expiry dates, visibility, and source URL).
+  - Visibility-aware **2-second polling** on active `queued`/`processing` jobs that stops when jobs reach `ready`/`failed` or when the user hides/leaves the page.
+  - Detail inspection modal, failed-job retry action, and confirmation dialog for retiring active documents.
+
+### Responsive UI
+- Persistent desktop sidebar (`Sidebar.tsx`) collapsing into an accessible slide-over navigation drawer (`MobileNavDrawer.tsx`) on smaller screens, with fluid grids and horizontally responsive tables/cards.
+
+---
+
+## 3. Tech Stack
+
+- **Core:** React (`^19.3.1`), TypeScript (`~7.0.2`), Vite (`^8.4.0`)
 - **Routing:** React Router (`react-router-dom` `^7.18.7`)
-- **Styling:** Tailwind CSS v4 (`@tailwindcss/vite`) with custom semantic CSS tokens (`Newsreader`, `IBM Plex Sans`, `JetBrains Mono`)
-- **Networking:** Native `fetch` wrapper (`src/services/apiClient.ts`)
-- **Testing & Quality:** Vitest `^5.1.2`, React Testing Library, Playwright `^1.65.2`, `oxlint`
-
-```mermaid
-flowchart LR
-  User["Student / Admin Browser"] --> UI["React SPA (slcm_frontend)"]
-  UI --> Services["Typed Service Layer (src/services/*)"]
-  Services -->|"VITE_API_BASE_URL unset (Default)"| Mock["In-Memory Mock Fixtures (src/mock/*)"]
-  Services -->|"VITE_API_BASE_URL set (HTTP JSON + Multipart)"| Backend["FastAPI Backend (slcm_backend)"]
-  Backend --> RAG["RAG Engine (slcm_rag)"]
-  Backend --> Data["Document & Data Pipeline (slcm_data)"]
-```
-
-*(Note: `slcm_frontend` communicates exclusively over HTTP JSON / `multipart/form-data` and never imports Python packages, calls LLM APIs directly, or accesses databases from the browser.)*
+- **Styling & Icons:** Tailwind CSS v4 (`@tailwindcss/vite`), CSS custom properties (`src/styles/tokens.css`), `lucide-react`
+- **Networking:** Native `fetch` API wrapper (`src/services/apiClient.ts`)
+- **Testing & Tooling:** Vitest (`^5.1.2`), React Testing Library (`@testing-library/react`, `@testing-library/user-event`, `jsdom`), Playwright (`@playwright/test`), `oxlint`
 
 ---
 
-## Screenshots
-
-| View | Status |
-| --- | --- |
-| Login (`/login`) | *Placeholder — capture locally via `npm run dev` or Playwright (`e2e/portal.spec.ts`)* |
-| Student Dashboard (`/dashboard`) | *Placeholder — capture locally after running `npm run dev`* |
-| Policy Assistant & Book Flip (`/chat/:id`) | *Placeholder — capture locally after running `npm run dev`* |
-| Admin Document Registry (`/admin/documents`) | *Placeholder — switch to Admin role in the top bar* |
-
----
-
-## Project Structure
+## 4. Project Structure
 
 ```text
 .
-├── e2e/                     # Playwright browser verification tests
+├── e2e/
+│   └── portal.spec.ts        # Playwright end-to-end tests across login, chat, admin, and mobile views
 ├── public/
-│   ├── favicon.svg          # App icon
-│   └── policies/            # Sample HTML policy excerpts for local preview
+│   ├── favicon.svg           # Portal icon
+│   └── policies/             # Static sample HTML policy excerpts for local preview
 ├── src/
 │   ├── components/
-│   │   ├── admin/           # Upload drawer, detail modal, retire confirmation, status badges
-│   │   ├── chat/            # Composer, message bubbles, citation cards, sanitized Markdown
-│   │   ├── effects/         # Liquid Glass SVG defs, Silk Canvas, Pond Ripple, Follow Text, Book Flip
-│   │   ├── layout/          # AppShell, AuthLayout, Sidebar, TopBar, MobileNavDrawer, BrandMark
-│   │   └── ui/              # Reusable primitives (Button, Badge, Card, Dialog, Input, Select, Table)
-│   ├── context/             # SessionContext & useSession (in-memory session state, 401 expiry handling)
-│   ├── mock/                # Standalone synthetic fixtures (users, conversations, documents, folios)
-│   ├── pages/               # Route views: Login, Dashboard, Chat, AdminDocuments, NotFound
-│   ├── routes/              # AppRouter & AdminRouteGuard
-│   ├── services/            # apiClient, authService, studentService, chatService, documentService
-│   ├── styles/              # tokens.css, base.css, index.css
-│   ├── test/                # Vitest + React Testing Library unit/integration suites
-│   ├── types/               # TypeScript domain & API contract interfaces
-│   └── utils/               # Sanitized Markdown parser & URL validator
+│   │   ├── admin/            # DocumentUploadModal, DocumentDetailDialog, RetireDocumentDialog, DocumentStatusBadge
+│   │   ├── chat/             # ChatComposer, ChatMessageItem, CitationCard, EvidenceBanner, MarkdownContent
+│   │   ├── effects/          # LiquidGlassDefs, SilkCanvas, PondRippleOverlay, FollowText, PolicyBookViewer
+│   │   ├── layout/           # AppShell, AuthLayout, Sidebar, TopBar, MobileNavDrawer, BrandMark
+│   │   └── ui/               # Reusable primitives (Button, Badge, Card, Dialog, EmptyState, Input, PageHeader, Select, Table)
+│   ├── context/              # SessionContext & useSession (in-memory session state & 401 expiry handling)
+│   ├── mock/                 # Synthetic local fixtures (users, student dossier, conversations, documents, folio pages)
+│   ├── pages/                # LoginPage, DashboardPage, ChatPage, AdminDocumentsPage, NotFoundPage
+│   ├── routes/               # AppRouter & AdminRouteGuard
+│   ├── services/             # apiClient, authService, studentService, chatService, documentService
+│   ├── styles/               # tokens.css, base.css, index.css
+│   ├── test/                 # Vitest + React Testing Library unit/integration suites
+│   ├── types/                # Domain & API contract TypeScript definitions
+│   └── utils/                # sanitizeMarkdown.ts (Markdown parser & URL/HTML sanitization)
 ├── .env.example
-├── CONTRIBUTIONS.md
-├── INTEGRATION_READINESS.md
+├── CONTRIBUTIONS.md          # Team module boundaries & handoff overview
+├── INTEGRATION_READINESS.md  # Detailed API contract & integration notes
 └── package.json
 ```
 
 ---
 
-## Prerequisites & Setup
+## 5. Setup and Installation
 
-- **Node.js:** `24 LTS` recommended (verified in this workspace on `v26.0.0`)
-- **npm:** `11.x` (verified with `11.12.1`)
+### Prerequisites
+- **Node.js:** `24 LTS` recommended (standard ES modules / Vite 8 / Vitest 5 support)
+- **npm:** Included with Node.js
+
+### Local Commands
 
 ```bash
-# 1. Install dependencies
+# Install exact locked dependencies
 npm ci
 
-# 2. Configure optional environment variables (leave blank for mock mode)
+# Optional: create local environment file (leave VITE_API_BASE_URL empty for mock mode)
 cp .env.example .env
 
-# 3. Start the local Vite development server
+# Start local development server with HMR
 npm run dev
+
+# Build production bundle (runs tsc -b && vite build -> dist/)
+npm run build
+
+# Preview production build locally
+npm run preview
 ```
 
 ---
 
-## Environment Variables
+## 6. Environment Configuration
 
-See [`.env.example`](./.env.example):
+Frontend environment variables are defined in [`.env.example`](./.env.example):
 
-| Variable | Default | Purpose |
+| Variable | Default | Description |
 | --- | --- | --- |
-| `VITE_API_BASE_URL` | `""` (empty) | Backend API origin (e.g., `http://localhost:8000`). When empty, services run against in-memory mock fixtures. |
-| `VITE_CSRF_COOKIE_NAME` | `slcm_csrf` | Cookie name read by `apiClient` for CSRF double-submit protection. |
-| `VITE_CSRF_HEADER_NAME` | `X-CSRF-Token` | Header sent on state-changing requests (`POST`, `PUT`, `PATCH`, `DELETE`). |
+| `VITE_API_BASE_URL` | `""` (empty) | Base origin of the backend API (for example `http://localhost:8000`). When empty, services run in mock mode. |
+| `VITE_CSRF_COOKIE_NAME` | `slcm_csrf` | Cookie name inspected for CSRF double-submit tokens on state-changing requests. |
+| `VITE_CSRF_HEADER_NAME` | `X-CSRF-Token` | Request header sent alongside `POST`, `PUT`, `PATCH`, and `DELETE` calls when a CSRF token is available. |
 
 ---
 
-## Available Scripts
+## 7. API Integration
 
-All commands below match `package.json` directly:
+The frontend isolates all network logic inside `src/services/`:
 
-| Command | Action |
-| --- | --- |
-| `npm run dev` | Start Vite development server with HMR |
-| `npm run build` | Run `tsc -b` and emit production bundle to `dist/` |
-| `npm run preview` | Serve the production `dist/` build locally |
-| `npm run typecheck` | Run TypeScript compiler checks (`tsc -b`) |
-| `npm run lint` | Run `oxlint` static analysis across source and test files |
-| `npm test` | Run Vitest unit & component tests once (`vitest run`) |
-| `npm run test:watch` | Run Vitest in watch mode |
-| `npm run test:e2e` | Run Playwright E2E suite against `vite preview` (uses local Google Chrome channel) |
+- **`apiClient.ts`:** Wraps `fetch` with `credentials: 'include'`, JSON or `FormData` serialization, `AbortSignal` support, offline detection (`navigator.onLine === false`), error payload normalization (`ApiError` supporting `{ detail }`, `{ message }`, and `{ error: { code, message } }`), and `401` session-expiry broadcasting (`slcm:unauthorized` custom event).
+- **Authentication & CSRF Handling:** Designed for server-managed `HttpOnly` session cookies—session tokens are never stored in `localStorage` or `sessionStorage`. Write requests read the configured CSRF cookie (falling back to common names like `XSRF-TOKEN` / `csrftoken` or response header token state) and attach `VITE_CSRF_HEADER_NAME`.
+- **Expected Backend Endpoints:**
+  - Auth & Profile: `GET /api/v1/auth/me`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/students/me`
+  - Conversations & Chat: `GET /api/v1/conversations`, `POST /api/v1/conversations`, `GET /api/v1/conversations/{id}/messages`, `POST /api/v1/conversations/{id}/messages` (includes client-generated `clientMessageId` UUID reused across manual retries for idempotency)
+  - Admin Documents: `GET /api/v1/documents`, `POST /api/v1/documents` (`multipart/form-data`), `GET /api/v1/jobs/{id}`, `POST /api/v1/documents/{id}/retry`, `DELETE /api/v1/documents/{id}`, `GET /api/v1/documents/{id}/download`
+- **Mock-Service Mode vs. Live Backend:** When `VITE_API_BASE_URL` is unset, `authService`, `studentService`, `chatService`, and `documentService` execute stateful in-memory workflows against `src/mock/`. Live integration with the separately developed backend (`slcm_backend`), document pipeline (`slcm_data`), and RAG engine (`slcm_rag`) is **pending**.
 
----
-
-## API Architecture & Mock vs. Backend Integration
-
-`src/services/apiClient.ts` wraps native `fetch` with `credentials: 'include'`, CSRF header injection on write methods, offline/network error detection, `401` session-expiry signaling (`slcm:unauthorized`), and normalized `ApiError` parsing (`{ detail }`, `{ message }`, `{ error: { code, message } }`).
-
-Prepared endpoint contracts:
-- Auth & Profile: `GET /api/v1/auth/me`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/students/me`
-- Chat & Citations: `GET /api/v1/conversations`, `POST /api/v1/conversations`, `GET /api/v1/conversations/{id}/messages`, `POST /api/v1/conversations/{id}/messages`
-- Admin Documents: `GET /api/v1/documents`, `POST /api/v1/documents` (`multipart/form-data`), `GET /api/v1/jobs/{id}`, `POST /api/v1/documents/{id}/retry`, `DELETE /api/v1/documents/{id}`, `GET /api/v1/documents/{id}/download`
-
-See [`INTEGRATION_READINESS.md`](./INTEGRATION_READINESS.md) for payload contracts, mock behaviors, and pending backend integration items.
+See [`INTEGRATION_READINESS.md`](./INTEGRATION_READINESS.md) for full request/response contracts and CORS expectations.
 
 ---
 
-## Authentication, Session & Security
+## 8. Testing
 
-- **HttpOnly Cookies Only:** Session tokens are never written to `localStorage` or `sessionStorage`.
-- **CSRF Protection:** Write requests read the CSRF token from configured cookies (or auth response metadata) and send `X-CSRF-Token`.
-- **Markdown & HTML Sanitization:** Assistant responses are parsed into React elements via `src/utils/sanitizeMarkdown.ts` after stripping `<script>`, `<iframe>`, `<svg>`, inline HTML tags, and non-`http(s)`/`mailto:`/`/` URLs.
-- **Role Guards:** Admin navigation and `/admin/documents` are gated by `AdminRouteGuard` in the UI; backend authorization enforces permissions authoritatively.
+All quality checks match the scripts in [`package.json`](./package.json):
+
+```bash
+npm run typecheck   # TypeScript compiler check (tsc -b)
+npm run lint        # Static analysis via oxlint
+npm test            # Vitest + React Testing Library suite (vitest run)
+npm run test:watch  # Vitest in interactive watch mode
+npm run test:e2e    # Playwright end-to-end suite against vite preview (Google Chrome)
+npm run build       # Typecheck + Vite production build
+```
+
+### Coverage Scope
+- **Unit & Component Tests (`src/test/`):** Cover Markdown/XSS sanitization (`sanitizeMarkdown.test.tsx`), login validation & error states (`LoginPage.test.tsx`), student dashboard, chat/citation/retry flows (`AppRouter.test.tsx`), admin upload validation, job polling, retry & retirement flows (`AdminDocumentsPage.test.tsx`), API client error/CSRF/UUID compliance (`Compliance.test.ts`), and interactive UI effects (`Phase4Effects.test.tsx`).
+- **End-to-End Tests (`e2e/portal.spec.ts`):** Verify login redirect, chat inquiry with source citation opening and failed-send retry, admin document guard/upload/polling/retry/retire journeys, and mobile viewport layout (`390×844`) with no horizontal overflow. Note that tests currently exercise standalone mock-mode behavior.
 
 ---
 
-## Testing Strategy
+## 9. UI/UX and Accessibility
 
-- **Unit & Integration (`npm test`):** Vitest + React Testing Library (`jsdom`) testing sanitization/XSS stripping, login validation & error flows, dashboard/chat interactions, Book Flip folio pagination, role guards, upload limits, 2-second job polling, and API compliance contracts.
-- **End-to-End (`npm run test:e2e`):** Playwright tests against `vite preview` in Chrome verifying `/login`, `/dashboard`, `/chat/:id` (citations, Book Flip, error retry), `/admin/documents` (role guard, upload, live polling, retry, retire), and mobile viewport (`390x844`) overflow checks.
+- **Design System (`src/styles/tokens.css`, `src/styles/base.css`):** Editorial light theme pairing an Alabaster canvas (`#faf9f6`) with Deep Oxford Pine accents (`#164e47`), `Newsreader` display serif headings, `IBM Plex Sans` interface copy, and `JetBrains Mono` technical metadata.
+- **Interactive Motion & Restraint:** Includes a reactive `SilkCanvas` backdrop on `/login`, subtle SVG refraction filters (`LiquidGlassDefs`) on navigation surfaces, button/surface `PondRipple` waves, pointer-responsive dashboard heading typography (`FollowText`), 3D page turns in `PolicyBookViewer`, and a `150ms` opacity route transition in `AppShell`.
+- **Accessibility & Reduced Motion:** Includes a skip-to-content link, semantic landmarks, `aria-live` status updates, keyboard-accessible dialogs and focus rings, Windows High Contrast (`@media (forced-colors: active)`) rules, and `@media (prefers-reduced-motion: reduce)` / `no-preference` guards that disable animations and canvas/pointer effects when reduced motion is requested.
 
 ---
 
-## Team & Module Ownership
+## 10. Current Status and Limitations
 
-| Member | Module | Responsibility |
-| --- | --- | --- |
-| **Kavana** | `slcm_data` | Document ingestion, parsing, chunking, and corpus storage pipeline |
-| **Yashasvi** | `slcm_rag` | Retrieval-augmented generation, citation extraction, and evidence classification |
-| **Subhangi** | `slcm_frontend` | React + TypeScript SPA, design system, student/admin UX, and API integration layer |
-| **Peeyush** | `slcm_backend` | FastAPI backend services, auth/CSRF/session endpoints, job orchestration, and final integration |
+### Completed Frontend Scope
+- All five routes (`/login`, `/dashboard`, `/chat`, `/chat/:id`, `/admin/documents`) plus fallback `NotFoundPage` and frontend `AdminRouteGuard`.
+- Complete student and admin UI flows wired through typed services, `HttpOnly`-cookie/CSRF-ready `apiClient`, error state handling (`401`, `403`, `409`, `413`, `415`, `422`, `503`, offline/network errors), unit tests, and Playwright E2E coverage in mock mode.
 
-See [`CONTRIBUTIONS.md`](./CONTRIBUTIONS.md) for detailed module boundaries and current status.
+### Pending Integration & Known Limitations
+- **Awaiting Backend / RAG / Document-Pipeline Integration:** `slcm_backend` (auth cookies, CSRF endpoints, API persistence), `slcm_data` (PDF/DOCX parsing up to 100 pages / 1,000,000 characters, storage), and `slcm_rag` (retrieval, answer generation, citation extraction) live outside this frontend codebase and have not yet been integrated end-to-end.
+- **Mock-Mode Role Switcher:** The `Student | Admin` quick-switch control in `TopBar` only renders in mock mode (`VITE_API_BASE_URL` unset) for local previewing; in remote mode, user role comes solely from `/api/v1/auth/me`.
+- **Upload Progress Granularity:** Standard `fetch` does not emit upload byte progress; remote uploads report stage-level progress unless switched to `XMLHttpRequest`.
+- **Illustrative Local Data:** No verified live MIT Manipal student records or official university policies are bundled in `src/mock/`.
