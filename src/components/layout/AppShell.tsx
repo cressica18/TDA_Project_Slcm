@@ -1,10 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import { WifiOff, ShieldAlert } from 'lucide-react';
-import { Link, Outlet } from 'react-router-dom';
-import {
-  GlassShatterTransition,
-  LiquidGlassDefs,
-} from '@/components/effects';
+import { Link, Outlet, useLocation } from 'react-router-dom';
+import { LiquidGlassDefs } from '@/components/effects';
 import { useSession } from '@/context/useSession';
 import { MobileNavDrawer } from './MobileNavDrawer';
 import { Sidebar } from './Sidebar';
@@ -13,6 +10,8 @@ import { TopBar } from './TopBar';
 export function AppShell() {
   const drawerId = useId();
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const { pathname } = useLocation();
+  const routeSection = pathname.split('/')[1] || 'root';
   const { sessionExpired } = useSession();
   const [isOffline, setIsOffline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine === false : false,
@@ -36,7 +35,6 @@ export function AppShell() {
   return (
     <div className="flex min-h-[100dvh] bg-canvas text-ink-primary">
       <LiquidGlassDefs />
-      <GlassShatterTransition />
 
       <a href="#main-content" className="skip-link">
         Skip to main content
@@ -93,7 +91,9 @@ export function AppShell() {
           tabIndex={-1}
           className="mx-auto w-full max-w-[var(--content-max-width)] flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8"
         >
-          <Outlet />
+          <div key={routeSection} className="slcm-route-fade">
+            <Outlet />
+          </div>
         </main>
 
         <footer className="border-t border-border-hairline bg-surface/60 px-4 py-3.5 sm:px-6 lg:px-8">

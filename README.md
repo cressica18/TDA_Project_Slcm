@@ -85,7 +85,7 @@ flowchart LR
 │   ├── components/
 │   │   ├── admin/           # Upload drawer, detail modal, retire confirmation, status badges
 │   │   ├── chat/            # Composer, message bubbles, citation cards, sanitized Markdown
-│   │   ├── effects/         # Liquid Glass SVG defs, Glass Shatter, Silk Canvas, Pond Ripple, Follow Text, Book Flip
+│   │   ├── effects/         # Liquid Glass SVG defs, Silk Canvas, Pond Ripple, Follow Text, Book Flip
 │   │   ├── layout/          # AppShell, AuthLayout, Sidebar, TopBar, MobileNavDrawer, BrandMark
 │   │   └── ui/              # Reusable primitives (Button, Badge, Card, Dialog, Input, Select, Table)
 │   ├── context/             # SessionContext & useSession (in-memory session state, 401 expiry handling)

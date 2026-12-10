@@ -1,5 +1,4 @@
 export { FollowText, type FollowTextProps } from './FollowText';
-export { GlassShatterTransition } from './GlassShatterTransition';
 export { LiquidGlassDefs } from './LiquidGlassDefs';
 export {
   PolicyBookViewer,
