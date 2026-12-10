@@ -13,7 +13,7 @@ test.describe('Meridian SLCM Phase 2 Browser Verification', () => {
 
     await page.goto('/login');
     await expect(
-      page.getByRole('heading', { name: /Sign in to Meridian/i }),
+      page.getByRole('heading', { name: /Sign in to your account/i }),
     ).toBeVisible();
 
     const passwordInput = page.getByLabel(/^Password/i, { exact: false });
@@ -24,14 +24,14 @@ test.describe('Meridian SLCM Phase 2 Browser Verification', () => {
       page.getByText(/Invalid institutional email or password/i),
     ).toBeVisible();
 
-    await page.getByRole('button', { name: /Fill demo/i }).click();
+    await page.getByRole('button', { name: /Use sample account/i }).click();
     await page.getByRole('button', { name: /^Sign in$/i }).click();
 
     await expect(page).toHaveURL(/\/dashboard$/);
     const main = page.getByRole('main');
-    await expect(main.getByText(/Seeded Demo Data/i)).toBeVisible();
     await expect(main.getByText(/Aarav Kulkarni/i)).toBeVisible();
     await expect(main.getByText('Semester 5', { exact: true })).toBeVisible();
+    await expect(main.getByText(/Seeded Demo Data/i)).toHaveCount(0);
     expect(consoleErrors).toEqual([]);
   });
 
@@ -56,7 +56,7 @@ test.describe('Meridian SLCM Phase 2 Browser Verification', () => {
     });
     await expect(folioDialog).toBeVisible();
     await folioDialog.getByRole('button', { name: /Previous/i }).click();
-    await expect(folioDialog.getByText(/Page 19/i)).toBeVisible();
+    await expect(folioDialog.getByText(/Folio 1 of 2/i)).toBeVisible();
     await folioDialog.getByRole('button', { name: /^Close/i }).click();
     await expect(folioDialog).not.toBeVisible();
 

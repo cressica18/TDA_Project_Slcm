@@ -1,9 +1,8 @@
 import { useState, type FormEvent } from 'react';
-import { AlertCircle, ArrowRight, Loader2, Sparkles } from 'lucide-react';
+import { AlertCircle, ArrowRight, Loader2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { AuthLayout } from '@/components/layout';
 import {
-  Badge,
   Button,
   Card,
   PasswordField,
@@ -69,7 +68,7 @@ export function LoginPage() {
     }
   }
 
-  function fillDemoCredentials() {
+  function fillSampleAccount() {
     setEmail('aarav.kulkarni@meridian.edu');
     setPassword('meridian2026');
     setFieldErrors({});
@@ -80,18 +79,15 @@ export function LoginPage() {
     <AuthLayout>
       <div className="space-y-6">
         <div>
-          <div className="flex items-center gap-2">
-            <p className="font-mono text-xs font-medium uppercase tracking-[0.08em] text-accent">
-              Student Portal Access
-            </p>
-            <Badge variant="brass">Demo Auth</Badge>
-          </div>
-          <h2 className="mt-2 font-serif text-2xl font-medium tracking-[-0.02em] text-ink-primary sm:text-3xl">
-            Sign in to Meridian
+          <p className="font-mono text-xs font-medium uppercase tracking-[0.09em] text-accent">
+            Meridian Portal
+          </p>
+          <h2 className="mt-2 font-serif text-3xl font-medium tracking-[-0.02em] text-ink-primary">
+            Sign in to your account
           </h2>
           <p className="mt-2 text-sm text-ink-secondary">
-            Access your academic profile, semester standing, and evidence-grounded
-            policy assistant.
+            Access your academic profile, semester standing, and college policy
+            advisory.
           </p>
         </div>
 
@@ -173,28 +169,17 @@ export function LoginPage() {
           </form>
         </Card>
 
-        <Card tone="subtle" padding="sm">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0 text-xs text-ink-secondary">
-              <p className="font-medium text-ink-primary">
-                Seeded Student Credentials
-              </p>
-              <p className="mt-0.5 font-mono text-[0.6875rem] text-ink-muted">
-                aarav.kulkarni@meridian.edu · pass: meridian2026 (use &quot;wrongpass&quot; to test error state)
-              </p>
-            </div>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              leftIcon={<Sparkles className="h-3.5 w-3.5" />}
-              onClick={fillDemoCredentials}
-              disabled={isSubmitting}
-            >
-              Fill demo
-            </Button>
-          </div>
-        </Card>
+        <div className="flex items-center justify-between text-xs text-ink-muted">
+          <span>Use your @meridian.edu credentials</span>
+          <button
+            type="button"
+            disabled={isSubmitting}
+            onClick={fillSampleAccount}
+            className="font-medium text-accent underline-offset-4 hover:underline cursor-pointer disabled:opacity-50"
+          >
+            Use sample account
+          </button>
+        </div>
       </div>
     </AuthLayout>
   );

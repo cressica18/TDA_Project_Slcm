@@ -51,8 +51,8 @@ describe('LoginPage interactions', () => {
       await screen.findByText(/Invalid institutional email or password/i),
     ).toBeInTheDocument();
 
-    // Valid demo credential login redirects to /dashboard
-    await user.click(screen.getByRole('button', { name: /Fill demo/i }));
+    // Valid credential login redirects to /dashboard
+    await user.click(screen.getByRole('button', { name: /Use sample account/i }));
     await user.click(screen.getByRole('button', { name: /^Sign in$/i }));
 
     await waitFor(() => {

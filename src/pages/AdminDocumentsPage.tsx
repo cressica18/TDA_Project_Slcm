@@ -371,7 +371,7 @@ export function AdminDocumentsPage() {
       header: 'Document',
       isRowHeader: true,
       render: (doc) => (
-        <div className="min-w-[15rem]">
+        <div className="min-w-[12.5rem] max-w-[19rem]">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-mono text-xs font-medium text-accent">
               {doc.code}
@@ -413,7 +413,7 @@ export function AdminDocumentsPage() {
     {
       key: 'department',
       header: 'Department',
-      render: (doc) => <span className="min-w-[9rem] block">{doc.department}</span>,
+      render: (doc) => <span className="block max-w-[10.5rem] text-xs leading-snug">{doc.department}</span>,
     },
     {
       key: 'version',
@@ -492,7 +492,7 @@ export function AdminDocumentsPage() {
   return (
     <div className="space-y-8">
       <PageHeader
-        eyebrow="Administration · Policy Corpus Governance"
+        eyebrow="Policy Corpus"
         title="College Policy Documents"
         description="Upload institutional PDF, DOCX, and TXT ordinances, monitor ingestion status, retry failed jobs, and retire superseded policies."
         actions={
@@ -562,42 +562,42 @@ export function AdminDocumentsPage() {
         </Card>
       ) : null}
 
-      {/* Document Statistics */}
+      {/* Document Statistics (Rule-separated typographic ledger) */}
       <section aria-label="Document corpus statistics">
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <Card padding="sm">
-            <p className="font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-ink-muted">
+        <dl className="grid grid-cols-2 gap-y-5 border-y border-border-hairline py-5 lg:grid-cols-4 lg:divide-x lg:divide-border-hairline">
+          <div className="lg:pe-6">
+            <dt className="font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-ink-muted">
               Total Documents
-            </p>
-            <p className="mt-1.5 font-serif text-2xl font-medium tabular-nums text-ink-primary">
+            </dt>
+            <dd className="mt-1.5 font-serif text-3xl font-medium tabular-nums text-ink-primary">
               {counts.total}
-            </p>
-          </Card>
-          <Card padding="sm">
-            <p className="font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-ink-muted">
+            </dd>
+          </div>
+          <div className="lg:px-6">
+            <dt className="font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-ink-muted">
               Ready
-            </p>
-            <p className="mt-1.5 font-serif text-2xl font-medium tabular-nums text-success">
+            </dt>
+            <dd className="mt-1.5 font-serif text-3xl font-medium tabular-nums text-success">
               {counts.ready}
-            </p>
-          </Card>
-          <Card padding="sm">
-            <p className="font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-ink-muted">
+            </dd>
+          </div>
+          <div className="lg:px-6">
+            <dt className="font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-ink-muted">
               Processing
-            </p>
-            <p className="mt-1.5 font-serif text-2xl font-medium tabular-nums text-warning">
+            </dt>
+            <dd className="mt-1.5 font-serif text-3xl font-medium tabular-nums text-warning">
               {counts.processing}
-            </p>
-          </Card>
-          <Card padding="sm">
-            <p className="font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-ink-muted">
+            </dd>
+          </div>
+          <div className="lg:ps-6">
+            <dt className="font-mono text-[0.6875rem] uppercase tracking-[0.08em] text-ink-muted">
               Failed
-            </p>
-            <p className="mt-1.5 font-serif text-2xl font-medium tabular-nums text-danger">
+            </dt>
+            <dd className="mt-1.5 font-serif text-3xl font-medium tabular-nums text-danger">
               {counts.failed}
-            </p>
-          </Card>
-        </div>
+            </dd>
+          </div>
+        </dl>
       </section>
 
       {/* Search, Category Filter, Status Pills & Document Table */}

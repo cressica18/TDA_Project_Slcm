@@ -48,7 +48,7 @@ export function Badge({
   return (
     <span
       className={[
-        'slcm-badge inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border px-2 py-0.5 text-xs font-medium leading-5',
+        'slcm-badge inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] border px-2 py-0.5 text-xs font-medium leading-5',
         VARIANT_CLASSES[variant],
         className,
       ]

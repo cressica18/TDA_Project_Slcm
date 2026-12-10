@@ -93,8 +93,8 @@ dialog.slcm-modal {
 }
 
 dialog.slcm-modal::backdrop {
-  background-color: rgba(20, 24, 31, 0.44);
-  backdrop-filter: blur(2px);
+  background-color: rgba(20, 24, 31, 0.48);
+  backdrop-filter: blur(4px);
   overflow: hidden;
   overscroll-behavior: contain;
 }
@@ -116,7 +116,7 @@ dialog.slcm-modal::backdrop {
 
 .slcm-drawer::backdrop {
   background-color: rgba(20, 24, 31, 0.44);
-  backdrop-filter: blur(2px);
+  backdrop-filter: blur(3px);
 }
 
 .slcm-drawer-panel {
@@ -171,14 +171,14 @@ dialog.slcm-modal::backdrop {
   letter-spacing: 0.04em;
   text-transform: uppercase;
   text-align: start;
-  padding: 0.75rem 1rem;
+  padding: 0.75rem 0.875rem;
   border-block-end: 1px solid var(--color-border-hairline);
   white-space: nowrap;
 }
 
 .slcm-table tbody th,
 .slcm-table tbody td {
-  padding: 0.875rem 1rem;
+  padding: 0.875rem 0.875rem;
   border-block-end: 1px solid var(--color-border-hairline);
   vertical-align: middle;
   text-align: start;
@@ -200,63 +200,65 @@ dialog.slcm-modal::backdrop {
     box-shadow var(--duration-fast) var(--ease-silk);
 }
 
-/* Subtle chat turn entry animation (compositor-friendly, reduced-motion safe) */
-@media (prefers-reduced-motion: no-preference) {
-  .slcm-message-enter {
-    animation: slcm-message-fade var(--duration-base) var(--ease-silk) both;
-  }
-
-  .slcm-pulse-dot {
-    animation: slcm-dot-pulse 1.2s ease-in-out infinite;
-  }
-
-  .slcm-pond-ripple-ring {
-    animation: slcm-pond-ripple 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  }
-
-  .slcm-pond-ripple-ring-outer {
-    animation: slcm-pond-ripple-outer 760ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  }
-
-  .slcm-shatter-shard {
-    animation: slcm-glass-shatter 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-  }
-}
-
-/* Liquid Glass TopBar & Refractive Layer */
+/* Liquid Glass Navigation Bar: genuine optical distortion, refraction & specular rim */
 .slcm-liquid-glass {
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.84) 0%,
-    rgba(250, 249, 246, 0.72) 100%
-  );
-  backdrop-filter: blur(18px) saturate(165%);
-  -webkit-backdrop-filter: blur(18px) saturate(165%);
-  box-shadow:
-    inset 0 1px 0 var(--color-glass-specular),
-    0 1px 0 rgba(20, 24, 31, 0.05),
-    0 8px 24px -12px rgba(20, 24, 31, 0.08);
-}
-
-.slcm-liquid-glass-refraction {
-  background: radial-gradient(
-    240px circle at var(--glass-x, 50%) var(--glass-y, 50%),
     rgba(255, 255, 255, 0.62) 0%,
-    rgba(22, 78, 71, 0.06) 45%,
-    transparent 75%
+    rgba(250, 249, 246, 0.44) 52%,
+    rgba(235, 232, 224, 0.56) 100%
   );
-  filter: url(#slcm-liquid-glass-filter);
+  backdrop-filter: blur(10px) saturate(190%) contrast(1.06) url(#slcm-liquid-glass-filter);
+  -webkit-backdrop-filter: blur(10px) saturate(190%) contrast(1.06);
+  border-color: rgba(255, 255, 255, 0.75);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(22, 78, 71, 0.16),
+    0 12px 32px -10px rgba(20, 24, 31, 0.14),
+    0 2px 6px rgba(20, 24, 31, 0.05);
 }
 
-/* Book Flip 3D Stage */
+.slcm-liquid-lens {
+  left: var(--glass-x, 50%);
+  top: var(--glass-y, 50%);
+  transform: translate(-50%, -50%);
+  background: radial-gradient(
+    circle at 38% 35%,
+    rgba(255, 255, 255, 0.62) 0%,
+    rgba(234, 243, 241, 0.25) 45%,
+    rgba(22, 78, 71, 0.06) 72%,
+    transparent 100%
+  );
+  backdrop-filter: blur(2px) brightness(1.08) contrast(1.12) url(#slcm-liquid-lens-filter);
+  -webkit-backdrop-filter: blur(2px) brightness(1.08) contrast(1.12);
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.85),
+    inset 0 -2px 6px rgba(22, 78, 71, 0.12);
+}
+
+.slcm-liquid-caustic {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(22, 78, 71, 0.22) 25%,
+    rgba(255, 255, 255, 0.92) 50%,
+    rgba(135, 85, 16, 0.2) 75%,
+    transparent 100%
+  );
+}
+
+/* Physical 3D Book Flip Stage */
 .slcm-book-stage {
-  perspective: 1800px;
+  perspective: 2200px;
 }
 
-.slcm-book-leaf {
+.slcm-book-spread {
   transform-style: preserve-3d;
-  transform-origin: left center;
-  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.slcm-book-flipper {
+  transform-style: preserve-3d;
+  transition: transform 480ms cubic-bezier(0.24, 0.88, 0.32, 1);
 }
 
 .slcm-book-face {
@@ -268,10 +270,40 @@ dialog.slcm-modal::backdrop {
   transform: rotateY(180deg);
 }
 
-@keyframes slcm-pond-ripple {
+/* Compositor-safe interactive animations */
+@media (prefers-reduced-motion: no-preference) {
+  .slcm-message-enter {
+    animation: slcm-message-fade var(--duration-base) var(--ease-silk) both;
+  }
+
+  .slcm-pulse-dot {
+    animation: slcm-dot-pulse 1.2s ease-in-out infinite;
+  }
+
+  .slcm-pond-wave-1 {
+    animation: slcm-pond-wave-1 780ms cubic-bezier(0.12, 0.78, 0.24, 1) forwards;
+  }
+
+  .slcm-pond-wave-2 {
+    animation: slcm-pond-wave-2 940ms cubic-bezier(0.12, 0.78, 0.24, 1) forwards;
+  }
+
+  .slcm-pond-wave-3 {
+    animation: slcm-pond-wave-3 1080ms cubic-bezier(0.12, 0.78, 0.24, 1) forwards;
+  }
+
+  .slcm-shatter-shard {
+    animation: slcm-glass-shatter 820ms cubic-bezier(0.22, 0.9, 0.32, 1) forwards;
+  }
+}
+
+@keyframes slcm-pond-wave-1 {
   0% {
-    opacity: 0.42;
-    transform: translate(-50%, -50%) scale(0);
+    opacity: 0.75;
+    transform: translate(-50%, -50%) scale(0.08);
+  }
+  55% {
+    opacity: 0.45;
   }
   100% {
     opacity: 0;
@@ -279,26 +311,40 @@ dialog.slcm-modal::backdrop {
   }
 }
 
-@keyframes slcm-pond-ripple-outer {
+@keyframes slcm-pond-wave-2 {
   0% {
-    opacity: 0.24;
-    transform: translate(-50%, -50%) scale(0.15);
+    opacity: 0.55;
+    transform: translate(-50%, -50%) scale(0.14);
   }
   100% {
     opacity: 0;
-    transform: translate(-50%, -50%) scale(3.6);
+    transform: translate(-50%, -50%) scale(3.5);
+  }
+}
+
+@keyframes slcm-pond-wave-3 {
+  0% {
+    opacity: 0.35;
+    transform: translate(-50%, -50%) scale(0.2);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(4.2);
   }
 }
 
 @keyframes slcm-glass-shatter {
   0% {
-    opacity: 0.88;
-    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+    opacity: 0.96;
+    transform: perspective(1200px) translate3d(0, 0, 0) scale(1) rotate3d(0, 0, 1, 0deg);
+  }
+  22% {
+    opacity: 0.94;
+    transform: perspective(1200px) translate3d(calc(var(--tx, 0px) * 0.14), calc(var(--ty, 0px) * 0.14), 24px) scale(0.99) rotate3d(var(--rx, 1), var(--ry, 1), var(--rz, 0), calc(var(--rot, 12deg) * 0.22));
   }
   100% {
     opacity: 0;
-    transform: translate3d(var(--tx, 0px), var(--ty, -36px), 0)
-      scale(var(--sc, 0.86)) rotate(var(--rot, 6deg));
+    transform: perspective(1200px) translate3d(var(--tx, 0px), var(--ty, -60px), var(--tz, 140px)) scale(var(--sc, 0.78)) rotate3d(var(--rx, 1), var(--ry, 1), var(--rz, 0.5), var(--rot, 24deg));
   }
 }
 
@@ -336,4 +382,3 @@ dialog.slcm-modal::backdrop {
     border: 1px solid CanvasText;
   }
 }
-

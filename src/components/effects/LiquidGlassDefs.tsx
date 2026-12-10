@@ -1,5 +1,6 @@
 /**
- * Hidden SVG filter bank providing subtle optical refraction for Liquid Glass surfaces.
+ * Hidden SVG displacement filters powering genuine optical refraction on
+ * Liquid Glass navigation bars and cursor-tracked optical lenses.
  */
 export function LiquidGlassDefs() {
   return (
@@ -10,24 +11,55 @@ export function LiquidGlassDefs() {
       className="pointer-events-none absolute h-0 w-0 overflow-hidden"
     >
       <defs>
-        <filter id="slcm-liquid-glass-filter" x="-5%" y="-20%" width="110%" height="140%">
+        <filter
+          id="slcm-liquid-glass-filter"
+          x="-10%"
+          y="-30%"
+          width="120%"
+          height="160%"
+          colorInterpolationFilters="sRGB"
+        >
           <feTurbulence
             type="fractalNoise"
-            baseFrequency="0.012 0.032"
+            baseFrequency="0.008 0.024"
             numOctaves={2}
-            seed={7}
-            result="noise"
+            seed={11}
+            result="waveNoise"
+          />
+          <feGaussianBlur in="waveNoise" stdDeviation="2.5" result="smoothWave" />
+          <feDisplacementMap
+            in="SourceGraphic"
+            in2="smoothWave"
+            scale={26}
+            xChannelSelector="R"
+            yChannelSelector="G"
+          />
+        </filter>
+
+        <filter
+          id="slcm-liquid-lens-filter"
+          x="-15%"
+          y="-15%"
+          width="130%"
+          height="130%"
+          colorInterpolationFilters="sRGB"
+        >
+          <feTurbulence
+            type="turbulence"
+            baseFrequency="0.015"
+            numOctaves={1}
+            seed={4}
+            result="lensNoise"
           />
           <feDisplacementMap
             in="SourceGraphic"
-            in2="noise"
-            scale={8}
+            in2="lensNoise"
+            scale={34}
             xChannelSelector="R"
-            yChannelSelector="G"
+            yChannelSelector="B"
           />
         </filter>
       </defs>
     </svg>
   );
 }
-

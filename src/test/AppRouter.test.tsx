@@ -21,11 +21,10 @@ describe('Meridian SLCM Phase 2 Student Experience', () => {
     chatService.resetMockStore();
   });
 
-  it('renders the student dashboard with profile details, seeded demo badge, and recent conversations', async () => {
+  it('renders the student dashboard with profile details and recent conversations', async () => {
     renderAtRoute('/dashboard');
 
     const main = screen.getByRole('main');
-    expect(within(main).getByText(/Seeded Demo Data/i)).toBeInTheDocument();
     expect(within(main).getByText(/Aarav Kulkarni/i)).toBeInTheDocument();
     expect(
       within(main).getByText(/aarav\.kulkarni@meridian\.edu/i),
@@ -33,7 +32,10 @@ describe('Meridian SLCM Phase 2 Student Experience', () => {
     expect(
       within(main).getByText(/Computer Science & Engineering/i),
     ).toBeInTheDocument();
-    expect(within(main).getByText(/Semester 5/i)).toBeInTheDocument();
+    expect(
+      within(main).getByText('Semester 5', { exact: true }),
+    ).toBeInTheDocument();
+    expect(within(main).queryByText(/Seeded Demo Data/i)).not.toBeInTheDocument();
 
     expect(
       await within(main).findByText(

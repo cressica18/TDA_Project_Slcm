@@ -366,37 +366,30 @@ export function ChatPage() {
           className="lg:col-span-8 xl:col-span-9"
         >
           <Card padding="none" className="flex min-h-[34rem] flex-col justify-between overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-hairline bg-surface-subtle/45 px-4 py-2.5 text-[0.6875rem] text-ink-muted sm:px-6">
-              <span className="font-mono uppercase tracking-[0.08em]">
-                Research Assistant · Evidence-Grounded Mode
-              </span>
-              <span className="font-mono">
-                Citations open in Book Folio or Full Source
-              </span>
-            </div>
-            <div className="flex-1 space-y-5 p-4 sm:p-6">
+            <div className="flex-1 space-y-5 p-4 sm:p-7">
               {!id ? (
-                <div className="space-y-6 py-2">
-                  <div className="rounded-[var(--radius-md)] border border-border-hairline bg-surface-subtle/50 p-5 sm:p-6">
-                    <div className="flex items-start gap-3">
+                <div className="space-y-8 py-2">
+                  <div className="border-b border-border-hairline pb-6">
+                    <div className="flex items-start gap-3.5">
                       <span
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border border-accent-border bg-accent-soft text-accent"
+                        className="mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border border-accent-border bg-accent-soft text-accent"
                         aria-hidden="true"
                       >
                         <MessageSquareText className="h-4 w-4" />
                       </span>
                       <div>
-                        <h2 className="font-serif text-xl font-medium text-ink-primary">
-                          Ask a verified institutional policy question
+                        <h2 className="font-serif text-2xl font-medium text-ink-primary">
+                          Ask an institutional policy question
                         </h2>
-                        <p className="mt-1 max-w-[60ch] text-sm text-ink-secondary">
-                          Responses cite exact document titles, pages, and
-                          clauses, and classify answers by evidence reliability:
+                        <p className="mt-1.5 max-w-[58ch] text-sm leading-relaxed text-ink-secondary">
+                          Answers cite specific document titles, pages, and
+                          clauses, and clearly distinguish direct answers,
+                          conflicting circulars, and missing policy records.
                         </p>
                       </div>
                     </div>
 
-                    <div className="mt-4 flex flex-wrap gap-2">
+                    <div className="mt-5 flex flex-wrap gap-2">
                       <Badge
                         variant="success"
                         icon={<CheckCircle2 className="h-3 w-3" />}

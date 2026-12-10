@@ -38,7 +38,7 @@ export function ChatComposer({
   return (
     <form
       onSubmit={handleFormSubmit}
-      className="border-t border-border-hairline bg-surface-subtle/65 p-4 sm:px-6"
+      className="border-t border-border-hairline bg-surface-subtle/50 p-4 sm:px-6"
     >
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end">
         <div className="flex-1">
@@ -74,16 +74,12 @@ export function ChatComposer({
           {isSending ? 'Sending…' : 'Send'}
         </Button>
       </div>
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[0.6875rem] text-ink-muted">
+      <div className="mt-2 flex items-center justify-between text-[0.6875rem] text-ink-muted">
         <span>
           Press <kbd className="rounded border border-border-subtle bg-surface px-1 py-0.5 font-mono">Enter</kbd> to send ·{' '}
           <kbd className="rounded border border-border-subtle bg-surface px-1 py-0.5 font-mono">Shift+Enter</kbd> for a new line
-        </span>
-        <span className="font-mono">
-          Tip: send &quot;simulate error&quot; to test request retry
         </span>
       </div>
     </form>
   );
 }
-
